@@ -35,7 +35,7 @@ export interface SessionRecord {
   mode?: SessionMode;
 }
 
-export type SessionMode = 'daily' | 'mistakes' | 'drill' | 'simulation';
+export type SessionMode = 'daily' | 'mistakes' | 'drill' | 'simulation' | 'games';
 
 /** Longer pauses are treated as breaks, not training. */
 export const MAX_STEP_MS = 120_000;

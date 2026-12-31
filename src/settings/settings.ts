@@ -32,10 +32,16 @@ export interface Settings {
   sound: Volume;
   /** Animations and combo messages after correct moves. */
   celebrate: boolean;
+  /** Balance bar next to the board. */
+  showBalance: boolean;
+  /** Strength of the computer in middlegames. Null: same as the ratings chosen for the opponent. */
+  engineElo: number | null;
+  /** Names on the sites that games are imported from. */
+  names: { chesscom: string; lichess: string };
 }
 
 export const ALL_VARIATIONS: readonly VariationId[] = ['sidelines', 'advance', 'classical', 'exchange', 'panov', 'fantasy', 'two-knights'];
-export const LIMITS = { sessionMinutes: [5, 60], dailyMinimum: [0, 50], shares: [0, 100], newPositions: [0, 30], retention: [80, 95], exercises: [5, 50] } as const;
+export const LIMITS = { sessionMinutes: [5, 60], dailyMinimum: [0, 50], shares: [0, 100], newPositions: [0, 30], retention: [80, 95], exercises: [5, 50], engineElo: [600, 3000] } as const;
 
 export const DEFAULT_SETTINGS: Settings = {
   sessionMinutes: 20,
@@ -55,7 +61,12 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'system',
   sound: 'normal',
   celebrate: true,
+  showBalance: true,
+  engineElo: null,
+  names: { chesscom: '', lichess: '' },
 };
+
+export const MAX_NAME = 40;
 
 /** Turns any stored or imported value into valid settings, field by field. */
 export function normalizeSettings(value: unknown): Settings {
@@ -72,6 +83,8 @@ export function normalizeSettings(value: unknown): Settings {
     simulation: int(rawShares.simulation, LIMITS.shares, d.shares.simulation),
     mistakes: int(rawShares.mistakes, LIMITS.shares, d.shares.mistakes),
   };
+  const rawNames = (typeof raw.names === 'object' && raw.names !== null ? raw.names : {}) as Record<string, unknown>;
+  const name = (site: string): string => (typeof rawNames[site] === 'string' ? rawNames[site].trim().slice(0, MAX_NAME) : '');
   const rawFilters = (typeof raw.filters === 'object' && raw.filters !== null ? raw.filters : {}) as Record<string, unknown>;
   const ratingFrom = oneOf(rawFilters.ratingFrom, RATING_GROUPS, d.filters.ratingFrom);
   const ratingTo = oneOf(rawFilters.ratingTo, RATING_GROUPS, d.filters.ratingTo);
@@ -101,5 +114,8 @@ export function normalizeSettings(value: unknown): Settings {
     theme: oneOf(raw.theme, ['system', 'light', 'dark'], d.theme),
     sound: oneOf(raw.sound, ['off', 'quiet', 'normal'], d.sound),
     celebrate: typeof raw.celebrate === 'boolean' ? raw.celebrate : d.celebrate,
+    showBalance: typeof raw.showBalance === 'boolean' ? raw.showBalance : d.showBalance,
+    engineElo: typeof raw.engineElo === 'number' && Number.isFinite(raw.engineElo) ? int(raw.engineElo, LIMITS.engineElo, 1500) : null,
+    names: { chesscom: name('chesscom'), lichess: name('lichess') },
   };
 }

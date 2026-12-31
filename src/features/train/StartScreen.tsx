@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Source } from '../../opponent/statistics';
 import { formatDay, plural } from '../../components/format';
 import { dayStreak, bestCombo } from '../../training/rewards';
@@ -12,7 +12,7 @@ const FILTERS: readonly (readonly [MistakeFilter, string])[] = [
   ['all', 'All open'],
 ];
 
-export function StartScreen({ input, seed, source, onStart }: { input: PlanInput; seed: number; source: Source | null; onStart: (request: SessionRequest) => void }) {
+export function StartScreen({ input, seed, source, onStart, puzzleAttempts, children }: { children?: ReactNode; puzzleAttempts: readonly { at: number }[]; input: PlanInput; seed: number; source: Source | null; onStart: (request: SessionRequest) => void }) {
   const { graph, memories, settings } = input;
   // The session starts with the same seed, so this is exactly what will be played.
   const plan = (request: SessionRequest) => planSession(input, request, seeded(seed));
@@ -31,7 +31,7 @@ export function StartScreen({ input, seed, source, onStart }: { input: PlanInput
   // A chosen list that has become empty gives way to one with positions.
   const filter = chosen && counts.get(chosen)! > 0 ? chosen : counts.get('recurring')! > 0 ? 'recurring' : 'all';
   const confirming = openMistakes(input, 'all', true).length - counts.get('all')!;
-  const days = dayStreak(input.attempts, input.now);
+  const days = dayStreak([...input.attempts, ...puzzleAttempts], input.now);
   const best = bestCombo(input.attempts);
   const [variation, setVariation] = useState<VariationId | 'all'>('all');
   const [opening, setOpening] = useState<VariationId | 'all'>('all');
@@ -89,6 +89,8 @@ export function StartScreen({ input, seed, source, onStart }: { input: PlanInput
           <a href="#settings">Change</a>
         </p>
       </section>
+
+      {children}
 
       <section className="card" aria-labelledby="mistakes-title">
         <h3 id="mistakes-title">Mistakes</h3>

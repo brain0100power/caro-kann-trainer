@@ -14,7 +14,9 @@ export type SessionRequest =
   /** Positions of one variation, or of all variations selected in the settings. */
   | { mode: 'drill'; variation: VariationId | 'all' }
   /** Games against the simulated opponent, from the first move or from the start of a variation. */
-  | { mode: 'simulation'; variation: VariationId | 'all' };
+  | { mode: 'simulation'; variation: VariationId | 'all' }
+  /** Repertoire positions missed in own games. */
+  | { mode: 'games' };
 
 export type Part = 'reviews' | 'fresh' | 'mistakes';
 export interface SessionPlan {
@@ -30,6 +32,8 @@ export interface SessionPlan {
 }
 
 export interface PlanInput {
+  /** Ids of positions missed in own games and not solved since, the most important first. */
+  gameMisses?: readonly string[];
   graph: RepertoireGraph;
   memories: ReadonlyMap<string, Memory>;
   attempts: readonly Attempt[];
@@ -277,6 +281,11 @@ export function planSession(input: PlanInput, request: SessionRequest, random: R
     return finish({ reviews: [], fresh: [], mistakes: openMistakes(c, request.filter).slice(0, s.exercises) }, null);
   }
 
+  const missedInGames = (c.gameMisses ?? []).flatMap((id) => c.graph.decisionsById.get(id) ?? []);
+  if (request.mode === 'games') {
+    return finish({ reviews: [], fresh: [], mistakes: missedInGames.slice(0, s.exercises) }, null);
+  }
+
   if (request.mode === 'drill') {
     const pool = request.variation === 'all' ? selected(c) : [...c.graph.decisionsById.values()].filter((n) => n.variation === request.variation);
     const known = pool.filter((n) => memoryOf(c, n));
@@ -307,9 +316,10 @@ export function planSession(input: PlanInput, request: SessionRequest, random: R
   const pool = unseen.filter((n) => !inGames.has(n));
   const due = allDue.filter((n) => !inGames.has(n));
   const introducedToday = [...c.memories.values()].filter((m) => m.firstDay === c.day && c.graph.decisionsById.has(m.positionId)).length;
-  const fresh = orderFresh(c, pool.filter((n) => !memoryOf(c, n))).slice(0, Math.max(0, s.newPositions - introducedToday));
+  // What went wrong in own games comes before what is merely common.
+  const fresh = [...new Set([...missedInGames.filter((n) => pool.includes(n) && !memoryOf(c, n)), ...orderFresh(c, pool.filter((n) => !memoryOf(c, n)))])].slice(0, Math.max(0, s.newPositions - introducedToday));
   // Due mistakes belong to the reviews, unless those are switched off.
-  const mistakes = openMistakes(c, 'all', true).filter((n) => !inGames.has(n) && !c.seen.has(idOf(n)) && (s.shares.reviews === 0 || !isDue(c, memoryOf(c, n)!)));
+  const mistakes = [...new Set([...missedInGames.filter((n) => pool.includes(n) && memoryOf(c, n)), ...openMistakes(c, 'all', true)])].filter((n) => !inGames.has(n) && !c.seen.has(idOf(n)) && (s.shares.reviews === 0 || !isDue(c, memoryOf(c, n)!)));
   const weights = { reviews: s.shares.reviews, fresh: s.shares.fresh * relief, mistakes: s.shares.mistakes };
   const counts = allocate(slots, weights, { reviews: due.length, fresh: fresh.length, mistakes: mistakes.length });
   const parts = { reviews: orderReviews(c, due).slice(0, counts.reviews), fresh: fresh.slice(0, counts.fresh), mistakes: mistakes.slice(0, counts.mistakes) };

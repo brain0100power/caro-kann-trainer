@@ -397,3 +397,30 @@ describe('interleave', () => {
     }
   });
 });
+
+describe('positions missed in own games', () => {
+  const now = at(10);
+  const [a, b, c] = [byChance.at(-1)!, byChance.at(-2)!, byChance.at(-3)!];
+
+  it('can be practised alone, the most important first', () => {
+    const p = plan({ ...input([], now), gameMisses: [a, 'removed-position', b] }, { mode: 'games' });
+    expect(new Set(p.ids)).toEqual(new Set([a, b]));
+    expect(p.parts).toEqual({ reviews: 0, fresh: 0, mistakes: 2 });
+    expect(plan({ ...input([], now, { exercises: 1 }), gameMisses: [a, b] }, { mode: 'games' }).ids).toEqual([a]);
+  });
+
+  it('come first in the daily training, within its limits', () => {
+    const p = daily({ ...input([], now, { newPositions: 3 }), gameMisses: [a, b] });
+    expect(p.ids).toHaveLength(3);
+    expect(p.ids).toEqual(expect.arrayContaining([a, b]));
+    expect(daily({ ...input([], now, { newPositions: 0 }), gameMisses: [a, b] }).ids).toEqual([]);
+  });
+
+  it('come back as mistakes once they were practised, but not twice a day', () => {
+    const learned = [attempt(c, at(1), 'unaided'), attempt(c, at(2), 'unaided')];
+    const early = at(2, 20);
+    expect(daily({ ...input(learned, early, { newPositions: 0 }), gameMisses: [c] }).ids).toEqual([]);
+    const p = daily({ ...input([attempt(c, at(9), 'unaided')], now, { newPositions: 0 }), gameMisses: [c] });
+    expect(p.ids).toEqual([c]);
+  });
+});

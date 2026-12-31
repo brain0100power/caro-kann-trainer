@@ -24,8 +24,11 @@ Content lives in `src/repertoire/data/`. Run `npm run verify:repertoire` for cur
 - Version 2 (184 new positions, 2026-12-31) was chosen from the most common White moves in master games (Lichess Opening Explorer) that were not covered, plus moves typical of club games by judgment.
 - The four levels in `frequency.ts` are rough estimates based on master games and judgment, not statistics.
 
+- Punish exercises (`src/punish/puzzles.json`): found and checked by Stockfish 19 only. No human has looked through them.
+- Texts of the middlegame positions (`src/middlegame/positions.ts`): written by Claude from general knowledge.
+
 ## Known gaps
 
-- Main lines end after about 10 to 14 moves; what follows belongs to the middlegame training (Milestone 5).
+- Main lines end after about 10 to 14 moves; what follows belongs to the Middlegame mode.
 - 5.Bg5 Qb6 in the Tal Variation covers only 6.Bd3.
 - Very rare first moves (2.h3, 2.a3 and similar) are not covered. ...d5 is the answer to nearly all of them.

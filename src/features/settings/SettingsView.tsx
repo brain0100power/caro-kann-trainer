@@ -1,3 +1,4 @@
+import licenseUrl from 'stockfish/Copying.txt?url';
 import { useId } from 'react';
 import type { RepertoireGraph } from '../../repertoire/types';
 import { OpponentSettings } from '../opponent/OpponentSettings';
@@ -88,6 +89,10 @@ export function SettingsView({ settings: s, graph, lichess, now, onChange }: Pro
         <legend>Display</legend>
         <Select label="Side at the bottom" value={s.orientation} onChange={(orientation) => set({ orientation })} options={[['black', 'Black'], ['white', 'White']]} />
         <Select label="Theme" value={s.theme} onChange={(theme) => set({ theme })} options={[['system', 'Same as system'], ['light', 'Light'], ['dark', 'Dark']]} />
+        <label className="check">
+          <input type="checkbox" checked={s.showBalance} onChange={(e) => set({ showBalance: e.target.checked })} />
+          Show who is better, according to Stockfish
+        </label>
       </fieldset>
 
       <fieldset>
@@ -99,8 +104,9 @@ export function SettingsView({ settings: s, graph, lichess, now, onChange }: Pro
         </label>
       </fieldset>
 
-      <button onClick={() => onChange(DEFAULT_SETTINGS)}>Reset to defaults</button>
+      <button onClick={() => onChange({ ...DEFAULT_SETTINGS, names: s.names })}>Reset to defaults</button>
       <p className="hint">Settings and progress are stored only in this browser. They are not copied to your other devices.</p>
+      <p className="hint">Evaluations by <a href="https://stockfishchess.org" target="_blank" rel="noreferrer">Stockfish</a> 19 (<a href={licenseUrl} target="_blank" rel="noreferrer">GPL 3 license</a>, <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">source code</a>).</p>
     </main>
   );
 }

@@ -4,6 +4,8 @@ import { isAttempt, type Attempt } from '../training/attempts';
 import { isAccount, type Account } from '../opponent/lichess';
 import { isStatistics, type Statistics } from '../opponent/statistics';
 import type { SessionRecord } from '../training/session';
+import { isPuzzleAttempt, type PuzzleAttempt } from '../punish/session';
+import { isGame, type Game } from '../games/game';
 
 export interface Store {
   /** False when the browser refuses storage and progress ends with the page. */
@@ -27,6 +29,13 @@ export interface Store {
   /** The Lichess sign-in. It is a secret: never export, log or display it. */
   loadAccount(): Promise<Account | null>;
   saveAccount(account: Account | null): Promise<void>;
+  /** Results of the Punish mode and of exercises from own games. Kept apart from the repertoire. */
+  loadPuzzleAttempts(): Promise<PuzzleAttempt[]>;
+  addPuzzleAttempt(attempt: PuzzleAttempt): Promise<void>;
+  loadGames(): Promise<Game[]>;
+  /** Adds games, or replaces those with the same id. */
+  saveGames(games: readonly Game[]): Promise<void>;
+  deleteGames(): Promise<void>;
 }
 
 interface Schema extends DBSchema {
@@ -36,10 +45,12 @@ interface Schema extends DBSchema {
   pending: { key: string; value: Attempt };
   statistics: { key: string; value: Statistics };
   account: { key: string; value: Account };
+  puzzles: { key: string; value: PuzzleAttempt };
+  games: { key: string; value: Game };
 }
 
 export const DB_NAME = 'caro-kann-trainer';
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 
 export async function openStore(name = DB_NAME): Promise<Store> {
   const db = await openDB<Schema>(name, DB_VERSION, {
@@ -54,6 +65,10 @@ export async function openStore(name = DB_NAME): Promise<Store> {
       if (oldVersion < 3) {
         database.createObjectStore('statistics', { keyPath: 'key' });
         database.createObjectStore('account');
+      }
+      if (oldVersion < 4) {
+        database.createObjectStore('puzzles', { keyPath: 'id' });
+        database.createObjectStore('games', { keyPath: 'id' });
       }
     },
     // Let a newer version of the app in another tab upgrade the database.
@@ -102,6 +117,24 @@ export async function openStore(name = DB_NAME): Promise<Store> {
     async saveAccount(account) {
       await (account ? db.put('account', account, 'lichess') : db.delete('account', 'lichess'));
     },
+    async loadPuzzleAttempts() {
+      const all: unknown[] = await db.getAll('puzzles');
+      return all.filter(isPuzzleAttempt);
+    },
+    async addPuzzleAttempt(attempt) {
+      await db.add('puzzles', attempt);
+    },
+    async loadGames() {
+      const all: unknown[] = await db.getAll('games');
+      return all.filter(isGame);
+    },
+    async saveGames(games) {
+      const tx = db.transaction('games', 'readwrite');
+      await Promise.all([...games.map((g) => tx.store.put(g)), tx.done]);
+    },
+    async deleteGames() {
+      await db.clear('games');
+    },
   };
 }
 
@@ -110,6 +143,8 @@ export function memoryStore(): Store {
   const attempts: Attempt[] = [];
   const sessions = new Map<string, SessionRecord>();
   const statistics = new Map<string, Statistics>();
+  const puzzles: PuzzleAttempt[] = [];
+  const games = new Map<string, Game>();
   let account: Account | null = null;
   let settings = DEFAULT_SETTINGS;
   return {
@@ -126,5 +161,10 @@ export function memoryStore(): Store {
     saveStatistics: async (s) => void statistics.set(s.key, s),
     loadAccount: async () => account,
     saveAccount: async (a) => void (account = a),
+    loadPuzzleAttempts: async () => [...puzzles],
+    addPuzzleAttempt: async (a) => void puzzles.push(a),
+    loadGames: async () => [...games.values()],
+    saveGames: async (list) => list.forEach((g) => games.set(g.id, g)),
+    deleteGames: async () => games.clear(),
   };
 }

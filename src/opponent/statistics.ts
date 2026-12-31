@@ -48,6 +48,14 @@ export const filterKey = (f: Filters): string =>
 /** First rating that is no longer included, or null without an upper limit. */
 export const ratingLimit = (to: RatingGroup): number | null => RATING_GROUPS[RATING_GROUPS.indexOf(to) + 1] ?? null;
 
+/** One rating that stands for the chosen group of players, to pick exercises and the strength of the computer. */
+export function typicalRating(f: Filters): number {
+  if (f.database === 'masters') return 2400;
+  const from = f.ratingFrom === 0 ? 800 : f.ratingFrom;
+  const to = ratingLimit(f.ratingTo) ?? 2600;
+  return Math.round((from + Math.max(from, to)) / 2);
+}
+
 /** Completes "White's moves in ...". */
 export function describeFilters(f: Filters): string {
   if (f.database === 'masters') return 'master games';

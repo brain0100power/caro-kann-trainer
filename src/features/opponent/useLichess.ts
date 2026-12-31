@@ -10,6 +10,8 @@ export const LOGIN_KEY = 'lichess-login';
 
 export interface Lichess {
   signedIn: boolean;
+  /** Secret: only for requests to Lichess. */
+  token: string | null;
   /** Master games are open to everyone; games of Lichess players need a sign-in. */
   canDownload: boolean;
   /** Statistics for the current filters. */
@@ -112,6 +114,7 @@ export function useLichess({ store, graph, filters, initial, now, save }: Option
 
   return {
     signedIn: account !== null,
+    token: account?.token ?? null,
     canDownload,
     statistics,
     progress,

@@ -25,7 +25,7 @@ export function bestCombo(attempts: readonly Attempt[]): number {
 }
 
 /** Training days in a row, up to today. Before today's first exercise, yesterday still counts. */
-export function dayStreak(attempts: readonly Attempt[], now: number): number {
+export function dayStreak(attempts: readonly { at: number }[], now: number): number {
   const days = new Set(attempts.map((a) => trainingDay(a.at)));
   const today = trainingDay(now);
   let day = days.has(today) ? today : today - 1;

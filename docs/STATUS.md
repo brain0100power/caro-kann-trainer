@@ -2,18 +2,18 @@
 
 Updated: 2026-12-31
 
-- **Milestone:** 4 (Opponent simulation) complete, followed by improvements the owner asked for after using the app. Milestone 5 not started.
-- **Works:** daily training with FSRS scheduling, simulated games against a weighted opponent, Lichess sign-in and statistics download, mistake sessions, drills, progress page, Learn mode with move shares, settings; data in IndexedDB (database version 3). Rules: `LEARNING.md`.
-- **Repertoire:** version 2.0.0 with 295 positions to answer (before: 111). Every other legal move in them has a Stockfish rating.
-- **New after Milestone 4:** daily minimum with extra exercises, solved mistakes leave the list, sounds, celebration and runs, no Continue button while a game goes on by itself, corrected explanations with automatic checks.
-- **Checks:** type checking, linting, 214 unit tests, 69 end-to-end tests (desktop and mobile Chromium) and production build pass locally on Windows with Node 26.15.1. The GitHub Actions workflow has never run.
-- **Checked against the real Lichess (2026-12-31):** complete download of master games in Chromium (65 of 65 positions, 26 s; there are 144 positions now, so it takes about twice as long and has not been repeated); the token endpoint answers browser requests.
-- **Not checked:** the real sign-in and the statistics of Lichess players, which need the owner's account. Automated tests use a stand-in for Lichess.
-- **Review:** chess-expert read all 295 explanations; 10 corrections applied. The new mistake and daily-minimum rules are covered by tests and a 120-day simulation, not by a specialist review. training-qa reviewed Milestones 3 and 4. Milestone 4: no critical, 1 high, 8 medium and 7 low findings, all corrected. The corrections themselves were not reviewed again.
-- **Limits:** a running session is not resumed after a reload, but finished exercises and misses are saved. FSRS uses its default weights.
+- **Milestone:** 5 (Games and middlegames) complete, together with five features the owner asked for: material difference, balance by Stockfish, sounds for moves, captures and checks, stepping back through a game, and the Punish mode. Milestone 6 not started.
+- **Works:** daily training with FSRS scheduling, simulated games, Punish, middlegames against Stockfish, import of own games (chess.com, Lichess, PGN file) with comparison and mistake search, mistake sessions, drills, Learn mode, progress page, settings; data in IndexedDB (database version 4). Rules: `LEARNING.md`.
+- **Repertoire:** version 2.0.0 with 295 positions to answer. Every other legal move in them has a Stockfish rating.
+- **Punish:** 1394 generated exercises from 793 positions, estimated ratings from below 1000 to above 2000. A sample of 58 was searched again with 1.5 million nodes: all solutions confirmed.
+- **Checks:** type checking, linting, repertoire check, 300 unit tests, 93 end-to-end tests (desktop and mobile Chromium, 1 skipped: dragging on mobile) and production build pass locally on Windows with Node 26.15.1. The GitHub Actions workflow has never run.
+- **Not checked for real:** the Lichess sign-in, statistics of Lichess players and the Lichess game import need the owner's account. chess.com answered automated requests with a challenge; whether it answers the owner's browser is open. Automated tests use stand-ins for both sites.
+- **Review:** chess-expert read the 14 middlegame texts (9 findings, corrected). training-qa reviewed import, planning, Punish and storage (2 high, 3 medium, 5 low findings, all corrected). The corrections are covered by tests in part and were not reviewed again.
+- **Limits:** difficulty of Punish exercises and strength of the computer are approximate. A running session, Punish series or middlegame is not resumed after a reload; results are saved. `useGames` and the middlegame warnings have only end-to-end coverage or none (warning after a mistake, "Play on").
+- **Known for Milestone 6:** the main script is about 800 kB, and building the repertoire graph at startup takes noticeable time on a busy computer (1.3 s measured under full load).
 - **Defects:** none known.
 - **Blocking:** nothing.
 
 ## Next task
 
-Milestone 5. First check in a browser whether chess.com's Published Data API allows requests from the app (CORS); the fallback is PGN file import. Then PGN parsing, repertoire deviations, exercises from own games, Stockfish worker and Middlegame mode.
+Milestone 6. Start with backup and restore of the data and with loading time, then accessibility, final reviews and the GitHub Pages deployment, which the owner has to enable.

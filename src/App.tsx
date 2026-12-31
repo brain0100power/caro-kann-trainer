@@ -1,5 +1,11 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import balanceData from './repertoire/balances.json';
+import { knownBalances, type BalanceData } from './engine/balance';
+import { GamesView } from './features/games/GamesView';
+import { useGames } from './features/games/useGames';
 import { LearnView } from './features/learn/LearnView';
+import { MiddlegameView, type MiddlegameGame } from './features/middlegame/MiddlegameView';
+import { PunishView, startPuzzles, type PuzzleSession } from './features/punish/PunishView';
 import { ProgressView } from './features/progress/ProgressView';
 import { SettingsView } from './features/settings/SettingsView';
 import { TrainView, type Environment } from './features/train/TrainView';
@@ -7,9 +13,14 @@ import { useLichess } from './features/opponent/useLichess';
 import { encounterChances } from './learning/encounter';
 import { replayAttempts } from './learning/memory';
 import { planSession, type SessionRequest } from './learning/plan';
+import type { Game } from './games/game';
+import type { MiddlegameStart } from './middlegame/positions';
 import type { Account, LoginResult } from './opponent/lichess';
 import { MIN_GAMES } from './opponent/frequencies';
-import { describeFilters, whiteNodes, type Statistics } from './opponent/statistics';
+import { describeFilters, typicalRating, whiteNodes, type Statistics } from './opponent/statistics';
+import { unpack, type PackedPuzzle, type Puzzle } from './punish/puzzles';
+import { choosePuzzles, mistakeShare, solvedPuzzles, sourceKeys, type PuzzleAttempt } from './punish/session';
+import type { VariationId } from './repertoire/types';
 import type { EngineMoves } from './repertoire/engine';
 import engineMoves from './repertoire/engine-moves.json';
 import { buildGraph } from './repertoire/graph';
@@ -18,14 +29,22 @@ import type { Settings } from './settings/settings';
 import type { Store } from './storage/store';
 import { seeded } from './training/random';
 import { withoutFuture, type Attempt } from './training/attempts';
-import { hasEvidence, lookUp, showAnswer } from './training/exercise';
+import { hasEvidence, lookUp, showAnswer, type Outcome } from './training/exercise';
 import { isFinished, startSession, stopSession, toAttempt, type Session } from './training/session';
 
 const graph = buildGraph(repertoireSpec, engineMoves.positions as unknown as Record<string, EngineMoves>);
+const balances = knownBalances(graph, balanceData as unknown as BalanceData);
+const sourceKey = sourceKeys();
+/** Loaded when the first Punish session starts. */
+const loadPuzzles = async (): Promise<Puzzle[]> => ((await import('./punish/puzzles.json')).default.puzzles as unknown as PackedPuzzle[]).map(unpack);
+
+/** What the Train tab shows instead of its start page. */
+type Activity = { kind: 'puzzles'; session: PuzzleSession } | { kind: 'middlegame'; game: MiddlegameGame };
 
 const TABS = [
   ['train', 'Train'],
   ['learn', 'Learn'],
+  ['games', 'Games'],
   ['progress', 'Progress'],
   ['settings', 'Settings'],
 ] as const;
@@ -43,6 +62,8 @@ export interface InitialData {
   settings: Settings;
   statistics: Statistics[];
   account: Account | null;
+  puzzleAttempts: PuzzleAttempt[];
+  games: Game[];
   /** How a sign-in ended, if the page was opened by returning from Lichess. */
   login: LoginResult['kind'];
 }
@@ -57,6 +78,11 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
   const [seed, setSeed] = useState(() => env.random() * 2 ** 32);
   const [studyLine, setStudyLine] = useState<readonly string[]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
+  const [activity, setActivity] = useState<Activity | null>(null);
+  const [puzzleAttempts, setPuzzleAttempts] = useState(initial.puzzleAttempts);
+  const [puzzlesProblem, setPuzzlesProblem] = useState<'failed' | 'none' | null>(null);
+  /** Number of the last thing that was started, to notice when loading exercises was overtaken. */
+  const lastStart = useRef(0);
 
   useEffect(() => {
     document.documentElement.style.colorScheme = settings.theme === 'system' ? 'light dark' : settings.theme;
@@ -79,7 +105,11 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
   }, [statistics, settings.filters]);
 
   const memories = useMemo(() => replayAttempts(attempts), [attempts]);
-  const planInput = { graph, memories, attempts, encounter, statistics, settings, now: env.now() };
+  const games = useGames({ store, graph, initial: initial.games, attempts, settings, token: lichess.token, now: env.now, engine: env.engine, save });
+  const solved = useMemo(() => solvedPuzzles(puzzleAttempts), [puzzleAttempts]);
+  const openExercises = useMemo(() => games.list.flatMap((g) => g.game.exercises ?? []).filter((p) => !solved.has(p.id)), [games.list, solved]);
+  const rating = typicalRating(settings.filters);
+  const planInput = { gameMisses: games.misses, graph, memories, attempts, encounter, statistics, settings, now: env.now() };
 
   // Learn mode shows the answers, so opening it during an exercise is help.
   if (tab === 'learn' && session && lookUp(session.exercise) !== session.exercise) {
@@ -93,6 +123,12 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
     save(store.savePending(toAttempt(missed, `${session.id}-${session.index}`, env.now(), graph.version)));
   }, [session, store, env, save]);
 
+  const changeSettings = (s: Settings) => {
+    // Lets the user hear the chosen volume.
+    if (s.sound !== settings.sound) env.playSound('correct', s.sound);
+    setSettings(s);
+    save(store.saveSettings(s));
+  };
   const record = (a: Attempt) => {
     setAttempts((all) => [...all, a]);
     save(store.addAttempt(a));
@@ -118,6 +154,8 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
   };
 
   const start = (request: SessionRequest) => {
+    lastStart.current++;
+    setActivity(null);
     const last = stop();
     const known = last ? [...attempts, last] : attempts;
     const now = env.now();
@@ -127,6 +165,42 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
     if (next) save(store.saveSession({ id: next.id, startedAt: now, finishedAt: null, planned: plan.items.filter((i) => !i.repeat).length, mode: request.mode }));
     setSession(next);
     window.location.hash = 'train';
+  };
+  /** Leaves a running session of another kind first. */
+  const begin = (next: Activity | null) => {
+    lastStart.current++;
+    stop();
+    setSession(null);
+    setActivity(next);
+    window.location.hash = 'train';
+  };
+  const recordPuzzle = (sessionId: string, puzzleId: string, outcome: Outcome) => {
+    const a = { id: env.newId(), sessionId, puzzleId, at: env.now(), outcome };
+    setPuzzleAttempts((all) => [...all, a]);
+    save(store.addPuzzleAttempt(a));
+  };
+  const beginPuzzles = (title: string, puzzles: Puzzle[]) => {
+    const puzzleSession = startPuzzles(env.newId(), title, puzzles);
+    setPuzzlesProblem(puzzleSession ? null : 'none');
+    if (puzzleSession) begin({ kind: 'puzzles', session: puzzleSession });
+  };
+  const punish = (variation: VariationId | 'all') => {
+    const started = ++lastStart.current;
+    loadPuzzles().then(
+      (puzzles) => started === lastStart.current && beginPuzzles('Punish', choosePuzzles({
+        puzzles, attempts: puzzleAttempts, statistics, keyOf: sourceKey, rating, now: env.now(),
+        variations: variation === 'all' ? settings.variations : [variation], count: settings.exercises,
+      }, env.random)),
+      (e: unknown) => {
+        console.error('The exercises could not be loaded', e);
+        setPuzzlesProblem('failed');
+      },
+    );
+  };
+  const middlegame = (from: MiddlegameStart) => {
+    const node = graph.decisionsById.get(from.from)!;
+    const line = [...node.line, node.decision!.play];
+    begin({ kind: 'middlegame', game: { id: env.newId(), start: from, from: line.length, line } });
   };
   const study = (positionId: string) => {
     setStudyLine(graph.decisionsById.get(positionId)!.line);
@@ -150,10 +224,47 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
 
       {future > 0 && <p className="banner">{future} stored {future === 1 ? 'result is' : 'results are'} dated in the future and ignored until then. The clock of this device was probably wrong at the time.</p>}
 
-      {tab === 'train' && (
+      {tab === 'train' && activity?.kind === 'puzzles' && (
+        <PunishView
+          key={activity.session.id}
+          session={activity.session}
+          settings={settings}
+          balances={balances}
+          shareOf={(p) => {
+            const share = mistakeShare(p, statistics, sourceKey);
+            return share ? { share, games: describeFilters(settings.filters) } : null;
+          }}
+          env={env}
+          onSession={(s) => setActivity(s && { kind: 'puzzles', session: s })}
+          onResult={(puzzleId, outcome) => recordPuzzle(activity.session.id, puzzleId, outcome)}
+          onPlayOn={(line) => begin({ kind: 'middlegame', game: { id: env.newId(), start: null, from: line.length, line } })}
+        />
+      )}
+      {tab === 'train' && activity?.kind === 'middlegame' && (
+        <MiddlegameView key={activity.game.id} game={activity.game} settings={settings} balances={balances} elo={settings.engineElo ?? rating} env={env} onGame={(g) => setActivity(g && { kind: 'middlegame', game: g })} />
+      )}
+      {tab === 'games' && (
+        <GamesView
+          games={games} graph={graph} settings={settings} balances={balances} signedIn={lichess.signedIn} env={env} openExercises={openExercises}
+          onSettings={changeSettings}
+          onTrain={() => start({ mode: 'games' })}
+          onExercises={(list) => beginPuzzles('My games', list.slice(0, settings.exercises))}
+          onStudy={study}
+          onRepertoireMove={() => session && setSession({ ...session, exercise: lookUp(session.exercise) })}
+          onSolution={(id) => recordPuzzle('games', id, 'skipped')}
+        />
+      )}
+      {tab === 'train' && !activity && (
         <TrainView
           graph={graph}
           settings={settings}
+          balances={balances}
+          rating={rating}
+          puzzleAttempts={puzzleAttempts}
+          puzzlesProblem={puzzlesProblem}
+          onPunish={punish}
+          onMiddlegame={middlegame}
+          onSettings={changeSettings}
           attempts={attempts}
           planInput={planInput}
           seed={seed}
@@ -168,7 +279,7 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
           onStudy={study}
         />
       )}
-      {tab === 'learn' && <LearnView key={studyLine.join(' ')} graph={graph} statistics={statistics} source={source} initialLine={studyLine} initialOrientation={settings.orientation} playSound={(name) => env.playSound(name, settings.sound)} />}
+      {tab === 'learn' && <LearnView key={studyLine.join(' ')} graph={graph} statistics={statistics} source={source} initialLine={studyLine} initialOrientation={settings.orientation} playSound={(name) => env.playSound(name, settings.sound)} balances={settings.showBalance ? balances : null} engine={env.engine} />}
       {tab === 'progress' && (
         <ProgressView
           input={{ graph, attempts, memories, encounter, targetRetention: settings.retention / 100, selected: settings.variations, now: planInput.now }}
@@ -183,12 +294,7 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
           graph={graph}
           lichess={lichess}
           now={planInput.now}
-          onChange={(s) => {
-            // Lets the user hear the chosen volume.
-            if (s.sound !== settings.sound) env.playSound('correct', s.sound);
-            setSettings(s);
-            save(store.saveSettings(s));
-          }}
+          onChange={changeSettings}
         />
       )}
     </>

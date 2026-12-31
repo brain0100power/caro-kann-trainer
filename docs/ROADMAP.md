@@ -16,6 +16,7 @@ A milestone is complete when type checking, linting, unit tests, end-to-end test
 ## Known dependencies
 
 - **Lichess Opening Explorer requires authentication.** Checked on 2026-12-31: `explorer.lichess.org` and `explorer.lichess.ovh` answer 401 without a token. Milestone 4 needs a design for this (see DECISIONS).
-- **chess.com Published Data API** (public games, no login): `/pub/player/{username}/games/archives` lists months, `/games/{YYYY}/{MM}` returns games with PGN, URL, time class and rules. Send requests one after another, expect 429, and reuse finished months from the cache. A command-line request on 2026-12-31 got a Cloudflare challenge (403), so **check first that a browser app may call it (CORS)**. Do not work around the challenge; fall back to PGN files.
-- **Stockfish is GPL-3.0.** The owner uses the app personally and does not want to choose a project license. Keep the Stockfish license text next to its files when they are added in Milestone 5.
+- **chess.com Published Data API** (public games, no login): `/pub/player/{username}/games/archives` lists months, `/games/{YYYY}/{MM}` returns games with PGN, URL, time class and rules. Send requests one after another, expect 429, and reuse finished months from the cache. On 2026-12-31 a command-line request and an automated browser both got a Cloudflare challenge (403) without CORS headers. The app tries the request and explains the PGN file as the way out. Do not work around the challenge.
+- **Stockfish is GPL-3.0.** The owner uses the app personally and does not want to choose a project license. The settings page links to the license, which is part of the build, and to the source code.
+- **Lichess game export** answered 404 without a token for existing players (2026-12-31), so the import needs the Lichess sign-in.
 - **GitHub Pages** has to be enabled by the owner: Settings > Pages > Source: GitHub Actions.

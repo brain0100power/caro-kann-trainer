@@ -16,7 +16,8 @@
     "test:e2e": "playwright test",
     "verify:repertoire": "tsx scripts/verify-repertoire.ts",
     "evaluate:repertoire": "tsx scripts/evaluate-repertoire.ts",
-    "evaluate:moves": "tsx scripts/evaluate-moves.ts"
+    "evaluate:moves": "tsx scripts/evaluate-moves.ts",
+    "generate:punish": "tsx scripts/generate-punish.ts"
   },
   "dependencies": {
     "chess.js": "^1.4.0",

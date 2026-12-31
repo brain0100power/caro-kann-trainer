@@ -37,11 +37,34 @@ export function playMove(
   }
 }
 
+export interface ReplayPosition {
+  fen: string;
+  /** The move that led here. */
+  move: PlayedMove | null;
+}
+
+/** Positions of a line from the initial position. Stops at an illegal move. */
+export function replayLine(line: readonly string[]): ReplayPosition[] {
+  const positions: ReplayPosition[] = [{ fen: START_FEN, move: null }];
+  for (const san of line) {
+    const move = playMove(positions.at(-1)!.fen, san);
+    if (!move) break;
+    positions.push({ fen: move.fen, move });
+  }
+  return positions;
+}
+
 export function legalTargets(fen: string, square: string): string[] {
   return new Chess(fen).moves({ square: square as Square, verbose: true }).map((m) => m.to);
 }
 
-/** Formats a SAN list as "1.e4 c6 2.d4", starting from the initial position. */
-export function formatLine(sans: readonly string[]): string {
-  return sans.map((san, i) => (i % 2 === 0 ? `${i / 2 + 1}.${san}` : san)).join(' ');
+/** Formats a SAN list as "1.e4 c6 2.d4". `start` is the number of moves played before: "2...d5 3.Nc3". */
+export function formatLine(sans: readonly string[], start = 0): string {
+  return sans
+    .map((san, i) => {
+      const ply = start + i;
+      const number = Math.floor(ply / 2) + 1;
+      return ply % 2 === 0 ? `${number}.${san}` : i === 0 ? `${number}...${san}` : san;
+    })
+    .join(' ');
 }

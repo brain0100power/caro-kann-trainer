@@ -2,6 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
 import { createPlayer } from './components/sound';
+import { createEngineSource } from './engine/browser';
 import { LOGIN_KEY, redirectUri } from './features/opponent/useLichess';
 import { finishLogin, type LoginResult, type PendingLogin } from './opponent/lichess';
 import { memoryStore, openStore, type Store } from './storage/store';
@@ -23,8 +24,10 @@ async function returnFromLichess(): Promise<LoginResult> {
 }
 
 async function load(store: Store) {
-  const [{ attempts, damaged }, settings, statistics, account] = await Promise.all([store.loadAttempts(), store.loadSettings(), store.loadStatistics(), store.loadAccount()]);
-  return { store, initial: { attempts, damaged, settings, statistics, account } };
+  const [{ attempts, damaged }, settings, statistics, account, puzzleAttempts, games] = await Promise.all([
+    store.loadAttempts(), store.loadSettings(), store.loadStatistics(), store.loadAccount(), store.loadPuzzleAttempts(), store.loadGames(),
+  ]);
+  return { store, initial: { attempts, damaged, settings, statistics, account, puzzleAttempts, games } };
 }
 
 let login = await returnFromLichess();
@@ -43,7 +46,7 @@ if (login.kind === 'none' && initial.account && initial.account.expiresAt <= Dat
   initial.account = null;
   await store.saveAccount(null).catch((e: unknown) => console.error('The old sign-in could not be removed', e));
 }
-const env = { now: () => Date.now(), random: Math.random, newId: () => crypto.randomUUID(), playSound: createPlayer() };
+const env = { now: () => Date.now(), random: Math.random, newId: () => crypto.randomUUID(), playSound: createPlayer(), engine: createEngineSource() };
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

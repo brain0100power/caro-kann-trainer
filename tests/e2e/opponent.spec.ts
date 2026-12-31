@@ -62,7 +62,7 @@ test('announces replies, can wait for a click, and can be stopped during the pau
   await clickMove(page, 'c7', 'c6');
   await expect(page.getByTestId('game-status')).toBeVisible();
   await page.waitForTimeout(1000);
-  await expect(line(page)).toHaveText('1.e4');
+  await expect(line(page)).toHaveText('1.e4 c6');
   await button(page, 'Continue').click();
   await expect(page.getByTestId('announcement')).toContainText('Correct. White plays');
 

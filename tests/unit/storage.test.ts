@@ -1,12 +1,16 @@
 import 'fake-indexeddb/auto';
 import { openDB } from 'idb';
 import { describe, expect, it } from 'vitest';
+import type { Game } from '../../src/games/game';
 import { ALL_VARIATIONS, DEFAULT_SETTINGS, normalizeSettings } from '../../src/settings/settings';
 import { DB_VERSION, memoryStore, openStore } from '../../src/storage/store';
 import type { Attempt } from '../../src/training/attempts';
 
 const attempt: Attempt = {
   id: '1', sessionId: 's', positionId: 'adv-root', at: 5, outcome: 'retried', hints: 1, wrongMoves: [{ san: 'e6', kind: 'outside' }], answer: 'Bf5', durationMs: 900, repeat: false, repertoireVersion: '1.0.0',
+};
+const game: Game = {
+  id: 'lichess:a', site: 'lichess', url: null, white: 'W', black: 'B', whiteRating: null, blackRating: 1500, result: '0-1', playedAt: null, speed: null, moves: ['e4', 'c6'], importedAt: 1,
 };
 let n = 0;
 const name = () => `test-${n++}`;
@@ -39,10 +43,33 @@ describe.each([
     expect(await store.loadAccount()).toBeNull();
   });
 
+  it('keeps games once each, and results of exercises', async () => {
+    const store = await open();
+    const other = { ...game, id: 'lichess:b' };
+    await store.saveGames([game, other]);
+    await store.saveGames([{ ...game, exercises: [] }]);
+    expect(await store.loadGames()).toEqual([{ ...game, exercises: [] }, other]);
+    const solved = { id: '1', sessionId: 's', puzzleId: 'p', at: 1, outcome: 'unaided' as const };
+    await store.addPuzzleAttempt(solved);
+    await store.deleteGames();
+    expect(await store.loadGames()).toEqual([]);
+    expect(await store.loadPuzzleAttempts()).toEqual([solved]);
+    expect((await store.loadAttempts()).attempts).toEqual([]);
+  });
+
   it('starts empty with default settings', async () => {
     const store = await open();
     expect(await store.loadAttempts()).toEqual({ attempts: [], damaged: 0 });
     expect(await store.loadSettings()).toEqual(DEFAULT_SETTINGS);
+  });
+});
+
+describe('settings for the engine and the import', () => {
+  it('are repaired one by one', () => {
+    expect(normalizeSettings({ engineElo: 99_999 }).engineElo).toBe(3000);
+    expect(normalizeSettings({ engineElo: 'strong' }).engineElo).toBeNull();
+    expect(normalizeSettings({ names: { chesscom: 'Me', lichess: 7 } }).names).toEqual({ chesscom: 'Me', lichess: '' });
+    expect(normalizeSettings({ names: null, showBalance: 'x' })).toMatchObject({ names: { chesscom: '', lichess: '' }, showBalance: true });
   });
 });
 
@@ -94,6 +121,44 @@ describe('IndexedDB store', () => {
     expect(await store.loadSettings()).toEqual({ ...DEFAULT_SETTINGS, newPositions: 7, shares: { reviews: 50, fresh: 20, simulation: 25, mistakes: 0 } });
     expect(await store.loadStatistics()).toEqual([]);
     expect(await store.loadAccount()).toBeNull();
+  });
+
+  it('upgrades a version 3 database, with progress, statistics and sign-in', async () => {
+    const db = name();
+    const old = await openDB(db, 3, {
+      upgrade(d) {
+        d.createObjectStore('attempts', { keyPath: 'id' }).createIndex('by-position', 'positionId');
+        d.createObjectStore('sessions', { keyPath: 'id' });
+        d.createObjectStore('settings');
+        d.createObjectStore('pending');
+        d.createObjectStore('statistics', { keyPath: 'key' });
+        d.createObjectStore('account');
+      },
+    });
+    const statistics = { key: 'a', positions: { k: { total: 5, moves: { d4: 5 }, fetchedAt: 1 } } };
+    await old.put('attempts', attempt);
+    await old.put('statistics', statistics);
+    await old.put('account', { token: 't', expiresAt: 9 }, 'lichess');
+    old.close();
+    const store = await openStore(db);
+    expect(await store.loadAttempts()).toEqual({ attempts: [attempt], damaged: 0 });
+    expect(await store.loadStatistics()).toEqual([statistics]);
+    expect(await store.loadAccount()).toEqual({ token: 't', expiresAt: 9 });
+    await store.saveGames([game]);
+    expect(await store.loadGames()).toEqual([game]);
+    expect(await store.loadPuzzleAttempts()).toEqual([]);
+  });
+
+  it('leaves out games and results that cannot be read', async () => {
+    const db = name();
+    await (await openStore(db)).saveGames([game]);
+    const raw = await openDB(db, DB_VERSION);
+    await raw.put('games', { id: 'broken' });
+    await raw.put('puzzles', { id: 'broken', at: 'x' });
+    raw.close();
+    const store = await openStore(db);
+    expect(await store.loadGames()).toEqual([game]);
+    expect(await store.loadPuzzleAttempts()).toEqual([]);
   });
 
   it('adds a pending miss when the page was closed, but only once', async () => {

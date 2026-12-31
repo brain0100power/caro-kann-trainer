@@ -1,19 +1,27 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { playedLine } from '../../opponent/simulation';
 import type { Source } from '../../opponent/statistics';
-import { START_FEN, formatLine, playMove, type PlayedMove } from '../../chess/position';
-import { Board } from '../../components/Board';
+import { formatLine, playMove, type PlayedMove } from '../../chess/position';
+import { GameBoard, MoveList } from '../../components/GameBoard';
+import { MoveInput } from '../../components/MoveInput';
+import { useReplay } from '../../components/replay';
+import { useBalance } from '../../components/useBalance';
 import { Celebration } from '../../components/Celebration';
-import type { PlaySound } from '../../components/sound';
+import { pieceSound, type PlaySound } from '../../components/sound';
+import type { Balance } from '../../engine/balance';
+import type { UciEngine } from '../../engine/uci';
 import { Explanation } from '../../components/Explanation';
 import { plural } from '../../components/format';
 import type { PlanInput, SessionRequest } from '../../learning/plan';
-import type { GraphNode, RepertoireGraph } from '../../repertoire/types';
+import type { MiddlegameStart } from '../../middlegame/positions';
+import type { PuzzleAttempt } from '../../punish/session';
+import type { GraphNode, RepertoireGraph, VariationId } from '../../repertoire/types';
 import type { Settings } from '../../settings/settings';
 import type { Attempt } from '../../training/attempts';
 import { answerExercise, namesAnswer, showAnswer, skipExercise, takeHint, type Exercise } from '../../training/exercise';
 import { MILESTONE, bestCombo, currentCombo, dayStreak } from '../../training/rewards';
 import { currentGame, gameContinues, isFinished, nextExercise, sessionSummary, toAttempt, updateExercise, type Session } from '../../training/session';
+import { OtherModes } from './OtherModes';
 import { StartScreen } from './StartScreen';
 
 /** Everything non-deterministic the trainer needs. */
@@ -22,11 +30,14 @@ export interface Environment {
   random: () => number;
   newId: () => string;
   playSound: PlaySound;
+  /** Loads Stockfish when it is needed for the first time. */
+  engine: () => UciEngine;
 }
 
 interface Props {
   graph: RepertoireGraph;
   settings: Settings;
+  balances: ReadonlyMap<string, Balance>;
   attempts: readonly Attempt[];
   planInput: PlanInput;
   /** Games that the simulated opponent follows. Null: author's estimates. */
@@ -40,11 +51,18 @@ interface Props {
   onFinish: (session: Session) => void;
   onStop: () => void;
   onStudy: (positionId: string) => void;
+  /** Typical rating of the opponents that the user chose. */
+  rating: number;
+  puzzleAttempts: readonly PuzzleAttempt[];
+  puzzlesProblem: 'failed' | 'none' | null;
+  onPunish: (variation: VariationId | 'all') => void;
+  onMiddlegame: (start: MiddlegameStart) => void;
+  onSettings: (settings: Settings) => void;
 }
 
 export function TrainView(props: Props) {
   const { session } = props;
-  if (!session) return <StartScreen input={props.planInput} source={props.source} seed={props.seed} onStart={props.onStart} />;
+  if (!session) return <StartScreen input={props.planInput} source={props.source} seed={props.seed} onStart={props.onStart} puzzleAttempts={props.puzzleAttempts}><OtherModes {...props} /></StartScreen>;
   if (isFinished(session)) return <Summary {...props} session={session} />;
   return (
     <>
@@ -69,10 +87,8 @@ const MILESTONE_REPLY_MS = 1300;
 
 const PIECES: Record<string, string> = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', O: 'king' };
 
-function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, onFinish, onStop }: Props & { session: Session }) {
+function Drill({ graph, settings, balances, attempts, session, env, onSession, onAttempt, onFinish, onStop }: Props & { session: Session }) {
   const [flipped, setFlipped] = useState(false);
-  const [typed, setTyped] = useState('');
-  const [typedError, setTypedError] = useState(false);
   const [whyOpen, setWhyOpen] = useState<boolean | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   useEffect(() => heading.current?.focus({ preventScroll: true }), []);
@@ -87,7 +103,8 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
   const explaining = ex.outcome !== null && (whyOpen ?? (ex.outcome !== 'unaided' && !alternative));
   const shown = ex.outcome && (!ex.answer || explaining) ? solution : ex.answer;
   const line = playedLine(graph, currentGame(session));
-  const lastWhite = lastMoveOf(line);
+  const replay = useReplay(shown ? [...line, shown.san] : line, (move) => env.playSound(move ? pieceSound(move.san) : 'move', settings.sound));
+  const balance = useBalance(replay.positions[replay.ply]!.fen, { enabled: settings.showBalance, known: balances, engine: env.engine });
   const isNew = !item.repeat && !attempts.some((a) => a.positionId === d.id && a.sessionId !== session.id && a.outcome !== 'skipped');
   const orientation = flipped ? (settings.orientation === 'black' ? 'white' : 'black') : settings.orientation;
 
@@ -103,10 +120,10 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
   const play = (move: PlayedMove): boolean => {
     const next = answerExercise(ex, node, move, settings.retries);
     const run = currentCombo(update(next));
+    if (next.answer) env.playSound(pieceSound(move.san), settings.sound);
     if (!next.answer) env.playSound('wrong', settings.sound);
     else if (next.outcome === 'unaided' && !item.repeat && run % MILESTONE === 0) env.playSound('milestone', settings.sound);
     else if (next.outcome === 'unaided') env.playSound('correct', settings.sound, Math.max(run - 1, 0) % MILESTONE);
-    else env.playSound(move.san.includes('x') ? 'capture' : 'move', settings.sound);
     return next.answer !== null;
   };
   const continues = gameContinues(session);
@@ -116,7 +133,7 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
       onFinish(next);
       env.playSound('finish', settings.sound);
     } else if (continues) {
-      env.playSound(playedLine(graph, currentGame(next)).at(-1)!.includes('x') ? 'capture' : 'move', settings.sound);
+      env.playSound(pieceSound(playedLine(graph, currentGame(next)).at(-1)!), settings.sound);
     }
     onSession(next);
   };
@@ -134,24 +151,18 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
 
   return (
     <main className="learn">
-      <section className="board-column" aria-label="Chessboard">
-        <div className="board">
-          <Board
-            fen={shown?.fen ?? node.fen}
-            orientation={orientation}
-            lastMove={shown ?? lastWhite ?? undefined}
-            arrow={shown === solution && ex.answer?.san !== d.play}
-            highlight={!ex.outcome && ex.hints >= 3 ? solution.from : undefined}
-            disabled={ex.outcome !== null}
-            onMove={play}
-          />
-          {settings.celebrate && ex.outcome === 'unaided' && ex.answer && <Celebration square={ex.answer.to} orientation={orientation} big={milestone && !item.repeat} />}
-        </div>
-        <div className="controls">
-          <button onClick={() => setFlipped(!flipped)}>Flip board</button>
-          <button onClick={onStop}>End session</button>
-        </div>
-      </section>
+      <GameBoard
+        replay={replay}
+        orientation={orientation}
+        balance={balance}
+        arrow={shown === solution && ex.answer?.san !== d.play}
+        highlight={!ex.outcome && ex.hints >= 3 ? solution.from : undefined}
+        disabled={ex.outcome !== null}
+        onMove={play}
+        controls={<><button onClick={() => setFlipped(!flipped)}>Flip board</button><button onClick={onStop}>End session</button></>}
+      >
+        {settings.celebrate && ex.outcome === 'unaided' && ex.answer && <Celebration square={ex.answer.to} orientation={orientation} big={milestone && !item.repeat} />}
+      </GameBoard>
 
       <section className="panel">
         <div>
@@ -164,7 +175,7 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
           <progress value={session.results.length} max={session.queue.length} aria-label="Session progress" />
         </div>
         <h2 ref={heading} tabIndex={-1}>{ex.outcome && !flows ? 'Result' : 'Black to move'}</h2>
-        <p data-testid="line">{formatLine(line)}</p>
+        <MoveList replay={replay} />
 
         {ex.lookedUp && !ex.outcome && <p className="note">You opened Learn mode during this exercise, so it counts as answered with help.</p>}
 
@@ -194,40 +205,12 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
               <button disabled={flows} onClick={() => update(showAnswer(ex))}>Show answer</button>
               <button disabled={flows} onClick={() => update(skipExercise(ex))}>Skip</button>
             </div>
-            <form
-              className="field"
-              onSubmit={(e) => {
-                e.preventDefault();
-                const move = playMove(node.fen, typed.trim());
-                setTypedError(!move);
-                if (move) {
-                  setTyped('');
-                  play(move);
-                }
-              }}
-            >
-              <label htmlFor="typed-move">Or type a move, for example Nf6</label>
-              <div className="row">
-                <input id="typed-move" value={typed} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-invalid={typedError} aria-describedby="typed-error" onChange={(e) => { setTyped(e.target.value); setTypedError(false); }} />
-                <button disabled={flows || !typed.trim()}>Play</button>
-              </div>
-              <span id="typed-error" className="error">{typedError && 'That is not a legal move here. It does not count as an answer.'}</span>
-            </form>
+            <MoveInput fen={node.fen} disabled={flows} onMove={play} />
           </>
         )}
       </section>
     </main>
   );
-}
-
-function lastMoveOf(line: readonly string[]): PlayedMove | null {
-  let fen: string | undefined;
-  let last: PlayedMove | null = null;
-  for (const san of line) {
-    last = playMove(fen ?? START_FEN, san);
-    fen = last?.fen;
-  }
-  return last;
 }
 
 function Feedback({ exercise: ex, node }: { exercise: Exercise; node: GraphNode }) {

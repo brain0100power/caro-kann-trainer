@@ -1,6 +1,11 @@
-import { useEffect, useState } from 'react';
-import { playMove, sideToMove, type PlayedMove } from '../../chess/position';
-import { Board } from '../../components/Board';
+import { useMemo, useState } from 'react';
+import { replayLine, sideToMove, type PlayedMove } from '../../chess/position';
+import { GameBoard, MoveList } from '../../components/GameBoard';
+import { useArrowKeys, type Replay } from '../../components/replay';
+import { pieceSound, type PieceSound } from '../../components/sound';
+import { useBalance } from '../../components/useBalance';
+import type { Balance } from '../../engine/balance';
+import type { UciEngine } from '../../engine/uci';
 import { Explanation } from '../../components/Explanation';
 import { percent } from '../../components/format';
 import { moveShares } from '../../opponent/frequencies';
@@ -23,10 +28,13 @@ interface Props {
   /** Moves to open with, for example a position missed in training. */
   initialLine: readonly string[];
   initialOrientation: 'white' | 'black';
-  playSound: (name: 'move' | 'capture') => void;
+  playSound: (name: PieceSound) => void;
+  /** Null: the balance is switched off. */
+  balances: ReadonlyMap<string, Balance> | null;
+  engine: () => UciEngine;
 }
 
-export function LearnView({ graph, statistics, source, initialLine, initialOrientation, playSound }: Props) {
+export function LearnView({ graph, statistics, source, initialLine, initialOrientation, playSound, balances, engine }: Props) {
   const [walk, setWalk] = useState(() => walkLine(graph, initialLine));
   const [orientation, setOrientation] = useState(initialOrientation);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -34,13 +42,26 @@ export function LearnView({ graph, statistics, source, initialLine, initialOrien
   const node = currentNode(graph, walk);
   const variation = graph.variations.find((v) => v.id === node.variation)!;
   const blackToMove = sideToMove(node.fen) === 'b';
-  const previous = walk.cursor > 0 ? graph.nodes.get(walk.keys[walk.cursor - 1]!)! : null;
-  const lastMove = previous ? playMove(previous.fen, walk.sans[walk.cursor - 1]!) : null;
+  const positions = useMemo(() => replayLine(walk.sans), [walk.sans]);
+  // In Learn mode every position is playable, so earlier ones are not treated differently.
+  const replay: Replay = {
+    positions,
+    ply: walk.cursor,
+    live: walk.cursor === walk.sans.length,
+    goTo: (ply) => {
+      const next = goTo(walk, ply);
+      if (next.cursor === walk.cursor) return;
+      playSound(next.cursor > walk.cursor ? pieceSound(walk.sans[next.cursor - 1]!) : 'move');
+      setWalk(next);
+    },
+  };
+  useArrowKeys((by) => replay.goTo(walk.cursor + by));
+  const balance = useBalance(positions[walk.cursor]!.fen, { enabled: balances !== null, known: balances ?? NONE, engine });
 
   const onMove = (move: PlayedMove): boolean => {
     const edge = node.edges.find((e) => e.uci === move.uci);
     if (edge) {
-      playSound(moveSound(edge.san));
+      playSound(pieceSound(edge.san));
       setFeedback(null);
       setWalk(follow(walk, edge));
       return true;
@@ -49,31 +70,16 @@ export function LearnView({ graph, statistics, source, initialLine, initialOrien
     return false;
   };
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLSelectElement || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === 'ArrowLeft') setWalk((w) => goTo(w, w.cursor - 1));
-      else if (e.key === 'ArrowRight') setWalk((w) => goTo(w, w.cursor + 1));
-      else return;
-      e.preventDefault();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, []);
-
   return (
     <main className="learn">
-      <section className="board-column" aria-label="Chessboard">
-        <div className="board">
-          <Board fen={node.fen} orientation={orientation} lastMove={lastMove ?? undefined} onMove={onMove} />
-        </div>
-        <div className="controls">
-          <button onClick={() => setWalk(goTo(walk, 0))} disabled={walk.cursor === 0}>Start</button>
-          <button onClick={() => setWalk(goTo(walk, walk.cursor - 1))} disabled={walk.cursor === 0}>Back</button>
-          <button onClick={() => setWalk(goTo(walk, walk.cursor + 1))} disabled={walk.cursor === walk.sans.length}>Forward</button>
-          <button onClick={() => setOrientation(orientation === 'black' ? 'white' : 'black')}>Flip board</button>
-        </div>
-      </section>
+      <GameBoard
+        replay={replay}
+        orientation={orientation}
+        balance={balance}
+        playEarlier
+        onMove={onMove}
+        controls={<button onClick={() => setOrientation(orientation === 'black' ? 'white' : 'black')}>Flip board</button>}
+      />
 
       <section className="panel">
         <label className="field">
@@ -90,20 +96,13 @@ export function LearnView({ graph, statistics, source, initialLine, initialOrien
           <span data-testid="turn">{blackToMove ? 'Black to move' : 'White to move'}</span>
         </p>
 
-        <ol className="moves" aria-label="Move history">
-          {walk.sans.map((san, i) => (
-            <li key={i}>
-              {i % 2 === 0 && <span className="number">{i / 2 + 1}.</span>}
-              <button aria-current={i + 1 === walk.cursor ? 'step' : undefined} onClick={() => setWalk(goTo(walk, i + 1))}>{san}</button>
-            </li>
-          ))}
-        </ol>
+        <MoveList replay={replay} />
 
         <div role="status">
           {feedback?.key === node.key && <MoveFeedback feedback={feedback} blackToMove={blackToMove} />}
         </div>
 
-        <Moves node={node} statistics={statistics} source={source} onFollow={(e) => { playSound(moveSound(e.san)); setFeedback(null); setWalk(follow(walk, e)); }} />
+        <Moves node={node} statistics={statistics} source={source} onFollow={(e) => { playSound(pieceSound(e.san)); setFeedback(null); setWalk(follow(walk, e)); }} />
         {node.decision && <Explanation position={node.decision} />}
 
         <details>
@@ -120,7 +119,7 @@ export function LearnView({ graph, statistics, source, initialLine, initialOrien
   );
 }
 
-const moveSound = (san: string): 'move' | 'capture' => (san.includes('x') ? 'capture' : 'move');
+const NONE: ReadonlyMap<string, Balance> = new Map();
 
 function MoveFeedback({ feedback: { san, verdict }, blackToMove }: { feedback: Feedback; blackToMove: boolean }) {
   if (verdict.kind === 'accepted') return <p className="note good"><strong>{san}</strong> is an accepted alternative. {verdict.note}</p>;

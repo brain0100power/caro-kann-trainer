@@ -1,6 +1,7 @@
 /**
  * Checks accepted moves and listed mistakes with Stockfish and writes
- * docs/engine-evaluations.json. Scores are from Black's perspective.
+ * docs/engine-evaluations.json and, for the app, src/repertoire/balances.json.
+ * Scores are from Black's perspective.
  * Fixed node counts keep the result reproducible. Unchanged positions are
  * reused from the existing file, so routine runs take seconds.
  *
@@ -65,6 +66,13 @@ writeFileSync(
   file,
   `${JSON.stringify({ engine: ENGINE_NAME, nodes: NODES, repertoire: graph.version, positions: rows }, null, 1)}\n`,
 );
+
+// The app shows the balance of every repertoire position without running an engine.
+const root = [...graph.nodes.values()].find((n) => n.key === graph.rootKey)!;
+let start = 0;
+await withEngines([root], NODES, async (engine) => void (start = -toCp((await engine.search(root.fen))[0]!)));
+const balances = rows.map((r) => `  ${JSON.stringify(r.id)}: ${JSON.stringify([Math.max(...r.moves.map((m) => toCp(m.score)), toCp(r.best.score)), Object.fromEntries(r.moves.filter((m) => m.role === 'play' || m.role === 'also').map((m) => [m.move, toCp(m.score)]))])}`);
+writeFileSync(new URL('../src/repertoire/balances.json', import.meta.url), `{\n "engine": ${JSON.stringify(ENGINE_NAME)},\n "nodes": ${NODES},\n "start": ${start},\n "positions": {\n${balances.join(',\n')}\n }\n}\n`);
 
 const show = (s: Score): string => (s.cp !== undefined ? (s.cp / 100).toFixed(2) : `#${s.mate}`);
 for (const r of rows) {

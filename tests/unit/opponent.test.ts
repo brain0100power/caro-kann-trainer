@@ -4,7 +4,7 @@ import { encounterChances } from '../../src/learning/encounter';
 import { MIN_GAMES, drawWeights, moveShares, type Style } from '../../src/opponent/frequencies';
 import { downloadStatistics, explorerUrl, finishLogin, parseExplorer, revokeToken, startLogin, type DownloadOptions } from '../../src/opponent/lichess';
 import { playedLine, prepareGames, type GameRules, type Opponent } from '../../src/opponent/simulation';
-import { describeFilters, filterKey, whiteNodes, type Filters, type Statistics } from '../../src/opponent/statistics';
+import { describeFilters, filterKey, typicalRating, whiteNodes, type Filters, type Statistics } from '../../src/opponent/statistics';
 import { buildGraph } from '../../src/repertoire/graph';
 import { repertoireSpec } from '../../src/repertoire/index';
 import { seeded } from '../helpers';
@@ -15,6 +15,17 @@ const second = nodeAfter('e4 c6');
 const filters: Filters = { database: 'lichess', ratingFrom: 1400, ratingTo: 1600, speeds: ['rapid', 'blitz'] };
 const statistics = (moves: Record<string, number>, total = Object.values(moves).reduce((a, b) => a + b, 0)): Statistics => ({
   key: filterKey(filters), positions: { [second.key]: { total, moves, fetchedAt: 0 } },
+});
+
+describe('typical rating', () => {
+  it('lies in the middle of the chosen groups', () => {
+    const f = (ratingFrom: Filters['ratingFrom'], ratingTo: Filters['ratingTo']) => typicalRating({ ...filters, ratingFrom, ratingTo });
+    expect(f(1400, 1600)).toBe(1600);
+    expect(f(1000, 1000)).toBe(1100);
+    expect(f(0, 0)).toBeLessThan(1000);
+    expect(f(2500, 2500)).toBeGreaterThan(2400);
+    expect(typicalRating({ ...filters, database: 'masters' })).toBeGreaterThan(2200);
+  });
 });
 
 describe('move shares', () => {

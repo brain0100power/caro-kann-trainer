@@ -85,6 +85,31 @@ The list on the Train page shows positions **to solve**: missed and not answered
 
 Behind that, a position with a problem stays **open** until it is recalled unaided on two separate training days. Until then it comes back in the daily training, because a correct answer minutes after the solution says little about long-term memory. **Recurring** means open with problems on at least two days since it was last resolved; **recent** means the last problem was within 7 days.
 
+## Own games
+
+Imported games are compared with the repertoire position by position, so move orders and opening names do not matter. Only games with the user as Black in a Caro-Kann are kept.
+
+- A repertoire position answered with a move that is neither preferred nor accepted is a **miss in a game**. It stays open until it is answered unaided in training after the game.
+- Open misses come first in the daily training: positions never practised before among the new ones, the others among the earlier mistakes. Limits and weights apply as usual. "Practise these positions" on the Games page shows only them.
+- The Games page shows the repertoire move only on request. During an open exercise that counts as help, like Learn mode.
+- Games are not attempts. They change neither intervals nor recall figures.
+
+"Find my mistakes" lets the engine look at the user's moves after the repertoire, up to move 30. Moves that lose at least 1.2 pawns are listed (at most five), unless the position was already lost (worse than -3) or is still won (better than +5). Those with at most two good answers become exercises.
+
+## Punish
+
+White leaves the repertoire with a mistake and Black has to find the way to profit. The exercises are generated: Stockfish rates all white moves in repertoire positions and in positions one move outside, and keeps mistakes that a person could make. A solution must give Black at least one pawn of advantage, or 1.5 without winning material, and have at most two good moves. A second, deeper search has to confirm it.
+
+- **Level:** exercises are drawn around the typical rating of the opponents chosen in the settings. The estimated rating depends on the kind of move, the length of the line and how long the engine needs to settle on it. It is a rule of thumb, not a measurement.
+- **Real mistakes first:** where at least 100 downloaded games reached the position, mistakes that players really make are preferred.
+- Up to a third of a session repeats exercises that were missed. Solved ones rest for 45 days.
+- A wrong move or a hint is recorded at once. A correct answer on a day on which help or the solution was seen does not count as solved.
+- Results are stored separately and never count for the repertoire. Punish days do count for training days in a row.
+
+## Middlegame
+
+A game against the engine from the end of a main line. After a move that loses at least 1.2 pawns the trainer stops and offers to take it back, unless the game was already lost or stays won. Nothing is recorded.
+
 ## Moves that are not the repertoire move
 
 Any other move counts as a miss, also a good one: the exercise is to recall the repertoire. The feedback says how good the move is:
@@ -96,7 +121,7 @@ White's best reply is shown from a loss of 0.6 pawns, unless the line would give
 
 ## Rewards
 
-Sounds, runs of correct moves and training days in a row reward unaided first looks and regular training only. They never influence scheduling. A run ends with any miss or hint; skips and repeats do not count.
+Sounds, runs of correct moves and training days in a row reward unaided first looks and regular training only (days with Punish included). They never influence scheduling. A run ends with any miss or hint; skips and repeats do not count.
 
 ## Metrics
 

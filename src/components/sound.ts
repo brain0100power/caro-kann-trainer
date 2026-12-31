@@ -1,6 +1,8 @@
 import type { Volume } from '../settings/settings';
 
-export type SoundName = 'move' | 'capture' | 'correct' | 'milestone' | 'wrong' | 'finish';
+export type SoundName = PieceSound | 'correct' | 'milestone' | 'wrong' | 'finish';
+export type PieceSound = 'move' | 'capture' | 'check';
+export const pieceSound = (san: string): PieceSound => (/[+#]/.test(san) ? 'check' : san.includes('x') ? 'capture' : 'move');
 /** `step` raises the pitch, so that a run of correct answers climbs. */
 export type PlaySound = (name: SoundName, volume: Volume, step?: number) => void;
 
@@ -70,13 +72,17 @@ export function createPlayer(): PlaySound {
           knock(0, 1, 2100);
           knock(0.05, 0.8, 1100);
           break;
+        case 'check':
+          knock(0, 1, 1700);
+          note(880, 0.03, 0.16, 0.22, 'triangle');
+          note(1174.7, 0.12, 0.26, 0.22, 'triangle');
+          break;
+        // The sounds below are played on top of the sound of the piece.
         case 'correct':
-          knock(0, 0.7, 1400);
           bell(pitch(step), 0.05, 0.35);
           bell(pitch(step + 2), 0.13, 0.5);
           break;
         case 'milestone':
-          knock(0, 0.7, 1400);
           [0, 2, 3, 5, 7].forEach((n, i) => bell(pitch(n), 0.05 + i * 0.075, 0.55));
           [5, 7, 8].forEach((n) => bell(pitch(n), 0.45, 1.1));
           break;

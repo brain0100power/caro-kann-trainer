@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Outcome } from '../../src/training/exercise';
+import { pieceSound } from '../../src/components/sound';
 import { bestCombo, currentCombo, dayStreak } from '../../src/training/rewards';
 import type { Session } from '../../src/training/session';
 import { at, attempt } from '../helpers';
@@ -36,5 +37,11 @@ describe('training days in a row', () => {
     expect(dayStreak(days(1, 2, 3), at(5))).toBe(0);
     expect(dayStreak(days(1, 3, 4), at(4))).toBe(2);
     expect(dayStreak([], at(1))).toBe(0);
+  });
+});
+
+describe('sounds', () => {
+  it('differ for moves, captures and checks', () => {
+    expect(['e4', 'O-O', 'Nxe4', 'exd5', 'Qa5+', 'Bxf2+', 'Qh4#'].map(pieceSound)).toEqual(['move', 'move', 'capture', 'capture', 'check', 'check', 'check']);
   });
 });
