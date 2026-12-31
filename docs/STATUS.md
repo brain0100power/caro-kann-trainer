@@ -9,7 +9,7 @@ Updated: 2026-12-31
 - **Checks:** type checking, linting, repertoire check, 329 unit tests, 109 end-to-end tests (desktop and mobile Chromium, 1 skipped: dragging on mobile) and production build pass locally on Windows with Node 26.15.1. The browser tests also pass when limited to two processor cores. They include an automated accessibility check (axe) of every tab and an answered exercise in both themes.
 - **Rewards:** points, levels, lucky answers, special moments and a glowing board during a run, in training and Punish. Built after Milestone 6 on request; not reviewed by a specialist.
 - **Start-up:** about 0.2 s on the development computer and 0.9 s with a processor slowed down four times (before: 0.3 s and 1.4-1.7 s).
-- **Deployment:** the CI job is ready but skipped until the owner enables GitHub Pages (README). It has therefore never run.
+- **Deployment:** published at https://brain0100power.github.io/caro-kann-trainer/ after every push to `main` that passes the checks. The first publication was tried in a browser: the page loads, an exercise can be solved and the result survives a reload.
 - **Checked by the owner:** importing from chess.com works in a normal browser.
 - **Not checked for real:** the Lichess sign-in, statistics of Lichess players and the Lichess game import need the owner's account. Automated tests use stand-ins.
 - **Review:** chess-expert read the 35 new positions (8 texts corrected). training-qa reviewed backup and restore (1 critical, 1 high, 2 medium, 3 low findings, all corrected and mostly covered by new tests). The corrections were not reviewed again.
@@ -19,4 +19,4 @@ Updated: 2026-12-31
 
 ## Next task
 
-The owner enables GitHub Pages and moves the progress from `localhost` with a backup. Afterwards, ideas are in `REPERTOIRE.md` under possible extensions.
+The owner moves the progress from `localhost` with a backup and tries the Lichess sign-in on the published page. Ideas are in `REPERTOIRE.md` under possible extensions.
