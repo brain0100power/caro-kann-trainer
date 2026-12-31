@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { playMove, sideToMove, type PlayedMove } from '../../chess/position';
 import { Board } from '../../components/Board';
+import { Explanation } from '../../components/Explanation';
 import { judgeMove, type MoveVerdict } from '../../repertoire/graph';
 import type { GraphNode, RepertoireGraph } from '../../repertoire/types';
 import { currentNode, follow, goTo, walkLine } from './navigation';
@@ -11,9 +12,16 @@ interface Feedback {
   verdict: MoveVerdict;
 }
 
-export function LearnView({ graph }: { graph: RepertoireGraph }) {
-  const [walk, setWalk] = useState(() => walkLine(graph, []));
-  const [orientation, setOrientation] = useState<'white' | 'black'>('black');
+interface Props {
+  graph: RepertoireGraph;
+  /** Moves to open with, for example a position missed in training. */
+  initialLine: readonly string[];
+  initialOrientation: 'white' | 'black';
+}
+
+export function LearnView({ graph, initialLine, initialOrientation }: Props) {
+  const [walk, setWalk] = useState(() => walkLine(graph, initialLine));
+  const [orientation, setOrientation] = useState(initialOrientation);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
 
   const node = currentNode(graph, walk);
@@ -88,7 +96,7 @@ export function LearnView({ graph }: { graph: RepertoireGraph }) {
         </div>
 
         <Moves node={node} onFollow={(e) => { setFeedback(null); setWalk(follow(walk, e)); }} />
-        {node.decision && <Explanation node={node} />}
+        {node.decision && <Explanation position={node.decision} />}
 
         <details>
           <summary>Plans in the {variation.name}</summary>
@@ -110,7 +118,7 @@ function MoveFeedback({ feedback: { san, verdict }, blackToMove }: { feedback: F
   const note = verdict.kind === 'outside' ? verdict.note : undefined;
   return (
     <p className="note">
-      <strong>{san}</strong> is legal but {blackToMove ? 'outside this repertoire' : 'not covered yet'}. {note ?? 'That does not make it a bad move.'}
+      <strong>{san}</strong> is legal but {blackToMove ? 'outside this repertoire' : 'not covered yet'}. {note ?? 'The trainer has not evaluated this move.'}
     </p>
   );
 }
@@ -124,29 +132,5 @@ function Moves({ node, onFollow }: { node: GraphNode; onFollow: (edge: GraphNode
         {node.edges.map((e) => <button key={e.uci} onClick={() => onFollow(e)}>{e.san}</button>)}
       </div>
     </div>
-  );
-}
-
-function Explanation({ node }: { node: GraphNode }) {
-  const d = node.decision!;
-  return (
-    <div className="explanation">
-      <p data-testid="why">{d.why}</p>
-      {d.tactics?.map((t) => <p key={t}><strong>Tactics:</strong> {t}</p>)}
-      <MoveNotes title="Accepted alternatives" notes={d.also} />
-      <MoveNotes title="Playable, but not in this repertoire" notes={d.outside} />
-      <MoveNotes title="Typical mistakes" notes={d.mistakes} />
-      {d.themes && <ul className="themes" aria-label="Themes">{d.themes.map((t) => <li key={t}>{t}</li>)}</ul>}
-    </div>
-  );
-}
-
-function MoveNotes({ title, notes }: { title: string; notes?: { move: string; note: string }[] }) {
-  if (!notes?.length) return null;
-  return (
-    <>
-      <h3>{title}</h3>
-      <ul>{notes.map((n) => <li key={n.move}><strong>{n.move}</strong>: {n.note}</li>)}</ul>
-    </>
   );
 }

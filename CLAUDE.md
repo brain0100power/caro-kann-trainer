@@ -9,6 +9,8 @@ Static client-side app: React, strict TypeScript, Vite. No backend, accounts, tr
 
 - `src/chess/`: position identity and move helpers around chess.js
 - `src/repertoire/`: authored data (`data/*.ts`), graph builder with validation, move judgment
+- `src/training/`: exercise rules, attempts, session planning and flow (pure functions)
+- `src/settings/`, `src/storage/`: validated settings; IndexedDB store with an in-memory fallback
 - `src/components/`, `src/features/<mode>/`: UI only
 - `scripts/`: repertoire verification and Stockfish evaluation
 
@@ -31,6 +33,9 @@ TypeScript stays on 6.0.x until typescript-eslint supports 7.
 - One preferred move per Black position. `also` counts as correct; `outside` is sound but not in the repertoire; `mistakes` must be clearly worse according to the engine.
 - Never call a move bad merely because it is outside the repertoire.
 - Never invent statistics, evaluations or sources.
+- Notes in `outside` and `mistakes` appear before a retry, so they must not name an accepted move.
+- Attempts are append-only. Repeats and skips never count in statistics.
+- Database changes get a new version block in `src/storage/store.ts`; never edit a released one.
 - A failed first attempt, a hint or a revealed answer never counts as unaided recall.
 
 ## Working rules

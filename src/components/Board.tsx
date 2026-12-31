@@ -6,14 +6,17 @@ interface Props {
   fen: string;
   orientation: 'white' | 'black';
   lastMove?: { from: string; to: string };
+  /** Square to point out, for example as a hint. */
+  highlight?: string;
+  disabled?: boolean;
   /** Called with a legal move. Returns whether the move should stay on the board. */
   onMove: (move: PlayedMove) => boolean;
 }
 
-export function Board({ fen, orientation, lastMove, onMove }: Props) {
+export function Board({ fen, orientation, lastMove, highlight, disabled = false, onMove }: Props) {
   // The selection belongs to one position, so it disappears when the position changes.
   const [selection, setSelection] = useState<{ fen: string; square: string } | null>(null);
-  const selected = selection?.fen === fen ? selection.square : null;
+  const selected = !disabled && selection?.fen === fen ? selection.square : null;
   const targets = selected ? legalTargets(fen, selected) : [];
 
   const attempt = (from: string, to: string): boolean => {
@@ -27,6 +30,7 @@ export function Board({ fen, orientation, lastMove, onMove }: Props) {
   if (lastMove) {
     for (const s of [lastMove.from, lastMove.to]) squareStyles[s] = { backgroundColor: 'rgba(214, 178, 60, 0.45)' };
   }
+  if (highlight) squareStyles[highlight] = { backgroundColor: 'rgba(60, 160, 110, 0.6)' };
   if (selected) squareStyles[selected] = { backgroundColor: 'rgba(60, 130, 200, 0.55)' };
   for (const t of targets) squareStyles[t] = { boxShadow: 'inset 0 0 0 4px rgba(60, 130, 200, 0.6)' };
 
@@ -39,6 +43,7 @@ export function Board({ fen, orientation, lastMove, onMove }: Props) {
         squareStyles,
         animationDurationInMs: 150,
         allowDrawingArrows: false,
+        allowDragging: !disabled,
         darkSquareStyle: { backgroundColor: '#7b8f9e' },
         lightSquareStyle: { backgroundColor: '#e6eaec' },
         darkSquareNotationStyle: { color: '#1f2a32' },
@@ -46,6 +51,7 @@ export function Board({ fen, orientation, lastMove, onMove }: Props) {
         canDragPiece: ({ piece }) => piece.pieceType.startsWith(sideToMove(fen)),
         onPieceDrop: ({ sourceSquare, targetSquare }) => targetSquare !== null && attempt(sourceSquare, targetSquare),
         onSquareClick: ({ piece, square }) => {
+          if (disabled) return;
           if (selected && targets.includes(square)) attempt(selected, square);
           else if (piece?.pieceType.startsWith(sideToMove(fen)) && square !== selected) setSelection({ fen, square });
           else setSelection(null);

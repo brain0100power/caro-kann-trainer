@@ -19,6 +19,7 @@
   },
   "dependencies": {
     "chess.js": "^1.4.0",
+    "idb": "^8.0.4",
     "react": "^19.3.1",
     "react-chessboard": "^5.12.4",
     "react-dom": "^19.3.1"
@@ -32,6 +33,7 @@
     "@vitejs/plugin-react": "^6.4.0",
     "eslint": "^10.17.0",
     "eslint-plugin-react-hooks": "^7.1.1",
+    "fake-indexeddb": "^6.2.9",
     "stockfish": "^19.0.2",
     "tsx": "^4.23.18",
     "typescript": "~6.0",

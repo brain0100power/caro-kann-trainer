@@ -1,16 +1,10 @@
-import { expect, test, type Page } from '@playwright/test';
-
-const square = (page: Page, name: string) => page.locator(`[data-square="${name}"]`);
-async function clickMove(page: Page, from: string, to: string) {
-  await square(page, from).click();
-  await square(page, to).click();
-}
-const pieceOn = (page: Page, name: string, piece: string) => expect(square(page, name).locator(`[data-piece="${piece}"]`)).toBeVisible();
+import { expect, test } from '@playwright/test';
+import { clickMove, pieceOn, square } from './board';
 
 test.beforeEach(async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('./');
+  await page.goto('./#learn');
   await expect(page.getByRole('heading', { name: 'Caro-Kann Trainer' })).toBeVisible();
   expect(errors).toEqual([]);
 });

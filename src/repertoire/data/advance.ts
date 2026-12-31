@@ -20,7 +20,7 @@ export const advance: VariationSpec = {
       play: 'Bf5',
       also: [{ move: 'c5', note: 'The Botvinnik-Carls line. Sound, but a different repertoire with its own theory.' }],
       why: 'The bishop leaves before ...e6 closes the c8-h3 diagonal. This is the main advantage over the French Defense.',
-      outside: [{ move: 'e6', note: 'Playable, but it locks in the light-squared bishop: a French Defense a tempo down after a later ...c5.' }],
+      outside: [{ move: 'e6', note: 'Playable, but it locks in the light-squared bishop, as in the French Defense.' }],
       themes: ['Light-squared bishop', 'Pawn chain'],
     },
     {
@@ -119,7 +119,7 @@ export const advance: VariationSpec = {
       play: 'h5',
       why: 'Stops h5 from trapping the bishop and challenges g4.',
       tactics: ['The threat is h5, when the bishop runs out of good squares.'],
-      outside: [{ move: 'h6', note: 'Gives the bishop h7, but lets White gain more space with h5. Stockfish prefers ...h5 clearly.' }],
+      outside: [{ move: 'h6', note: 'Gives the bishop h7, but lets White gain more kingside space. Clearly worse according to Stockfish.' }],
       themes: ['Bishop safety', 'Weakened kingside'],
     },
     {
