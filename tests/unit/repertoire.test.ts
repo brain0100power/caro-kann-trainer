@@ -2,12 +2,15 @@ import { readFileSync } from 'node:fs';
 import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { START_FEN, playMove, positionKey, sideToMove } from '../../src/chess/position';
-import { buildGraph, judgeMove, RepertoireError } from '../../src/repertoire/graph';
+import { describeEngineMove, type EngineMoves } from '../../src/repertoire/engine';
+import engineMoves from '../../src/repertoire/engine-moves.json';
+import { buildGraph, judgeMove, listedMoves, RepertoireError } from '../../src/repertoire/graph';
 import { repertoireSpec } from '../../src/repertoire/index';
 import type { PositionSpec, RepertoireSpec } from '../../src/repertoire/types';
 import { follow, goTo, walkLine } from '../../src/features/learn/navigation';
 
 const graph = buildGraph(repertoireSpec);
+const rated = buildGraph(repertoireSpec, engineMoves.positions as unknown as Record<string, EngineMoves>);
 const keyAfter = (line: string): string =>
   positionKey(line.split(' ').reduce((fen, san) => playMove(fen, san)!.fen, START_FEN));
 
@@ -59,6 +62,7 @@ describe('repertoire', () => {
     expect(judgeMove(adv, 'c5').kind).toBe('accepted');
     expect(judgeMove(adv, 'e6')).toMatchObject({ kind: 'outside', note: expect.any(String) });
     expect(judgeMove(adv, 'a6')).toEqual({ kind: 'outside' });
+    expect(judgeMove(rated.decisionsById.get('adv-root')!, 'Nh6')).toMatchObject({ note: expect.stringContaining('Stockfish') });
     expect(judgeMove(graph.decisionsById.get('adv-tal')!, 'e6').kind).toBe('mistake');
   });
 });
@@ -111,6 +115,39 @@ describe('engine evaluations', () => {
         if (m.role === 'mistake') expect(m.loss, label).toBeGreaterThanOrEqual(60);
       }
     }
+  });
+});
+
+describe('ratings of moves without a comment', () => {
+  it('cover every legal move of every position', () => {
+    for (const [id, node] of rated.decisionsById) {
+      const listed = listedMoves(node.decision!);
+      const legal = new Chess(node.fen).moves().filter((san) => !listed.includes(san));
+      expect(Object.keys(node.engine ?? {}).sort(), id).toEqual(legal.sort());
+      for (const san of legal) expect(judgeMove(node, san), `${id} ${san}`).toMatchObject({ note: expect.any(String) });
+    }
+  });
+
+  it('show only lines that can be played and never the answer', () => {
+    for (const [id, node] of rated.decisionsById) {
+      for (const [san, move] of Object.entries(node.engine!)) {
+        if (!move[1]) continue;
+        let fen = playMove(node.fen, san)!.fen;
+        for (const reply of move[1].split(' ')) fen = playMove(fen, reply)!.fen;
+        const { note } = describeEngineMove(move, node.fen, node.decision!);
+        // White moves are numbered, Black moves are not.
+        const black = note.split('best reply is ')[1]?.replace(/\.$/, '').split(' ').filter((t) => !/^\d/.test(t)) ?? [];
+        for (const a of [node.decision!.play, ...(node.decision!.also ?? []).map((x) => x.move)]) expect(black, `${id} ${san}`).not.toContain(a);
+      }
+    }
+  }, 30_000);
+
+  it('describe good, slightly worse and bad moves differently', () => {
+    const node = rated.decisionsById.get('adv-tal')!;
+    const say = (loss: number, line?: string) => describeEngineMove(line ? [loss, line] : [loss], node.fen, node.decision!);
+    expect(say(10)).toEqual({ mistake: false, note: expect.stringContaining('a good move too') });
+    expect(say(70, 'Bd3 Bxd3')).toEqual({ mistake: false, note: 'It is playable, but Stockfish rates it a little worse. White\'s best reply is 5.Bd3 Bxd3.' });
+    expect(say(300, 'g4 h5 gxf5')).toEqual({ mistake: true, note: 'Stockfish rates it clearly worse than the best move.' });
   });
 });
 

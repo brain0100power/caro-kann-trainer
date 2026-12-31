@@ -28,6 +28,8 @@ export function SettingsView({ settings: s, graph, lichess, now, onChange }: Pro
       <fieldset>
         <legend>Daily training</legend>
         <NumberField label="Minutes" value={s.sessionMinutes} limits={LIMITS.sessionMinutes} onCommit={(sessionMinutes) => set({ sessionMinutes })} />
+        <NumberField label="Exercises, at least" value={s.dailyMinimum} limits={LIMITS.dailyMinimum} onCommit={(dailyMinimum) => set({ dailyMinimum })} />
+        <p className="hint">If less is due, the training is filled up with early reviews and extra new positions. 0 leaves it at what is due.</p>
         <p className="hint">Weights for the parts of the training. Only their ratio matters, and 0 switches a part off. If one part has too few positions, the others fill the time.</p>
         <NumberField label="Weight of due reviews" value={s.shares.reviews} limits={weightLimits('reviews')} onCommit={(reviews) => set({ shares: { ...s.shares, reviews } })} />
         <NumberField label="Weight of new positions" value={s.shares.fresh} limits={weightLimits('fresh')} onCommit={(fresh) => set({ shares: { ...s.shares, fresh } })} />
@@ -40,7 +42,7 @@ export function SettingsView({ settings: s, graph, lichess, now, onChange }: Pro
         <NumberField label="Review when estimated recall falls to, in percent" value={s.retention} limits={LIMITS.retention} onCommit={(retention) => set({ retention })} />
         <p className="hint">Higher values mean more frequent reviews.</p>
         <NumberField label="New positions, at most" value={s.newPositions} limits={LIMITS.newPositions} onCommit={(newPositions) => set({ newPositions })} />
-        <p className="hint">Per day in daily training, per session in drills.</p>
+        <p className="hint">Per day in daily training, per session in drills. Extra exercises can go beyond this.</p>
         <NumberField label="Exercises per drill, mistake or simulation session" value={s.exercises} limits={LIMITS.exercises} onCommit={(exercises) => set({ exercises })} />
         <label className="check">
           <input type="checkbox" checked={s.repeatMissed} onChange={(e) => set({ repeatMissed: e.target.checked })} />
@@ -86,6 +88,15 @@ export function SettingsView({ settings: s, graph, lichess, now, onChange }: Pro
         <legend>Display</legend>
         <Select label="Side at the bottom" value={s.orientation} onChange={(orientation) => set({ orientation })} options={[['black', 'Black'], ['white', 'White']]} />
         <Select label="Theme" value={s.theme} onChange={(theme) => set({ theme })} options={[['system', 'Same as system'], ['light', 'Light'], ['dark', 'Dark']]} />
+      </fieldset>
+
+      <fieldset>
+        <legend>Sound and rewards</legend>
+        <Select label="Sound" value={s.sound} onChange={(sound) => set({ sound })} options={[['off', 'Off'], ['quiet', 'Quiet'], ['normal', 'Normal']]} />
+        <label className="check">
+          <input type="checkbox" checked={s.celebrate} onChange={(e) => set({ celebrate: e.target.checked })} />
+          Celebrate correct moves and show streaks
+        </label>
       </fieldset>
 
       <button onClick={() => onChange(DEFAULT_SETTINGS)}>Reset to defaults</button>

@@ -9,6 +9,6 @@ import type { RepertoireSpec } from './types';
 
 /** Bump the version whenever positions or accepted moves change. */
 export const repertoireSpec: RepertoireSpec = {
-  version: '1.0.0',
+  version: '2.0.0',
   variations: [sidelines, advance, classical, exchange, panov, fantasy, twoKnights],
 };

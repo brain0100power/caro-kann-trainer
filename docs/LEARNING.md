@@ -74,13 +74,29 @@ White draws each move from the conditional shares of the covered moves. The sett
 2. Slots are split by weight: 40 reviews, 25 new, 25 simulated games, 10 earlier mistakes. Games are drawn first and start late enough to fit their share; if the share is below two positions, a game is played only on some days. A due position that comes up in one is not asked again. They use only practised positions, and need at least two that were not seen that day. Positions already played in games that day count against their share. Unused slots go to reviews, then new, then mistakes. Weight 0 switches a part off.
 3. If more is due than fits, the weights of new positions and games are halved, not removed.
 4. New positions are limited per day (default 12).
-5. When the time is up, remaining planned positions are dropped and stay due. Repeats of missed positions are still shown.
+5. If fewer exercises than the daily minimum are planned (default 15, setting "Exercises, at least"), the training is filled up: first with practised positions that are not due, most urgent first, then with new positions beyond the daily limit. Never with positions seen that day, never beyond the session length, and not from parts with weight 0. The app calls them "extra exercises".
+6. When the time is up, remaining planned positions are dropped and stay due. Repeats of missed positions are still shown.
 
-"Earlier mistakes" are open mistakes that are not due and were not seen that day. If the weight of reviews is 0, due mistakes are included. If nothing is available, the app says so instead of filling the time.
+"Earlier mistakes" are open mistakes that are not due and were not seen that day, including solved ones that still need confirmation. If the weight of reviews is 0, due mistakes are included.
 
 ## Mistakes
 
-A position with a problem is **open** until it is recalled unaided on two separate training days. **Recurring** means open with problems on at least two days since it was last resolved; **recent** means the last problem was within 7 days.
+The list on the Train page shows positions **to solve**: missed and not answered unaided since. One unaided first look in a new session removes a position, also on the same day. The repeat at the end of the same session does not.
+
+Behind that, a position with a problem stays **open** until it is recalled unaided on two separate training days. Until then it comes back in the daily training, because a correct answer minutes after the solution says little about long-term memory. **Recurring** means open with problems on at least two days since it was last resolved; **recent** means the last problem was within 7 days.
+
+## Moves that are not the repertoire move
+
+Any other move counts as a miss, also a good one: the exercise is to recall the repertoire. The feedback says how good the move is:
+
+- with the author's note, if there is one;
+- otherwise from `src/repertoire/engine-moves.json`, where Stockfish rated every legal move in advance: loss up to 0.3 pawns "a good move too", below 1 pawn "a little worse", from 1 pawn "a mistake" (this also counts as an engine-rated mistake for severity).
+
+White's best reply is shown from a loss of 0.6 pawns, unless the line would give the answer away.
+
+## Rewards
+
+Sounds, runs of correct moves and training days in a row reward unaided first looks and regular training only. They never influence scheduling. A run ends with any miss or hint; skips and repeats do not count.
 
 ## Metrics
 

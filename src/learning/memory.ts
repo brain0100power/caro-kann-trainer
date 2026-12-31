@@ -33,6 +33,11 @@ export interface Memory {
   problems: number;
   /** Wrong moves on those first looks. */
   wrongMoves: WrongMove[];
+  /**
+   * Solved unaided since the last problem, on the same day at the earliest in a new session.
+   * The position then leaves the list of mistakes, but stays open until `RESOLVED_AFTER`.
+   */
+  fixed: boolean;
   /** Unaided recalls on separate days since the last problem. */
   streak: number;
   lastProblem: { at: number; day: number; wrongMoves: WrongMove[] } | null;
@@ -97,6 +102,7 @@ export function replayAttempts(attempts: readonly Attempt[]): Map<string, Memory
       lapses: (old?.lapses ?? 0) + (counts && failed && old && old.streak > 0 ? 1 : 0),
       problems: open ? (old?.problems ?? 0) + (newProblemDay ? 1 : 0) : 0,
       wrongMoves: open ? [...(old?.wrongMoves ?? []), ...a.wrongMoves] : [],
+      fixed: unaided,
       streak,
       lastProblem: unaided ? (old?.lastProblem ?? null) : { at: a.at, day, wrongMoves: a.wrongMoves },
       stability: state.stability,
@@ -112,6 +118,9 @@ export const retrievability = (m: Memory, day: number): number => model.forgetti
 /** Day on which estimated recall falls to the target. Never earlier than the next day. */
 export const dueDay = (m: Memory, targetRetention: number): number => m.lastDay + Math.max(1, Math.round(model.nextInterval(m, targetRetention)));
 
+/** Still has to be solved once without help. */
+export const needsPractice = (m: Memory): boolean => m.problems > 0 && !m.fixed;
+/** Practised or not, but not yet confirmed on separate days. */
 export const isOpenMistake = (m: Memory): boolean => m.problems > 0;
 /** Ends when the next review is due, because stability describes the time of the last review. */
 export const isMastered = (m: Memory, targetRetention: number, day: number): boolean =>

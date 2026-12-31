@@ -3,9 +3,13 @@ import type { Style } from '../opponent/frequencies';
 import { RATING_GROUPS, SPEEDS, type Filters } from '../opponent/statistics';
 import type { HintLevel, Retries } from '../training/exercise';
 
+export type Volume = 'off' | 'quiet' | 'normal';
+
 export interface Settings {
   /** Length of the daily training. */
   sessionMinutes: number;
+  /** The daily training is filled up to this many exercises, even if less is due. */
+  dailyMinimum: number;
   /** Relative weights of the parts of the daily training. 0 switches a part off. */
   shares: { reviews: number; fresh: number; simulation: number; mistakes: number };
   /** Upper limit of new positions: per day in daily training, per session in drills. */
@@ -25,13 +29,17 @@ export interface Settings {
   maxHint: HintLevel;
   orientation: 'black' | 'white';
   theme: 'system' | 'light' | 'dark';
+  sound: Volume;
+  /** Animations and combo messages after correct moves. */
+  celebrate: boolean;
 }
 
 export const ALL_VARIATIONS: readonly VariationId[] = ['sidelines', 'advance', 'classical', 'exchange', 'panov', 'fantasy', 'two-knights'];
-export const LIMITS = { sessionMinutes: [5, 60], shares: [0, 100], newPositions: [0, 30], retention: [80, 95], exercises: [5, 50] } as const;
+export const LIMITS = { sessionMinutes: [5, 60], dailyMinimum: [0, 50], shares: [0, 100], newPositions: [0, 30], retention: [80, 95], exercises: [5, 50] } as const;
 
 export const DEFAULT_SETTINGS: Settings = {
   sessionMinutes: 20,
+  dailyMinimum: 15,
   shares: { reviews: 40, fresh: 25, simulation: 25, mistakes: 10 },
   newPositions: 12,
   retention: 90,
@@ -45,6 +53,8 @@ export const DEFAULT_SETTINGS: Settings = {
   maxHint: 3,
   orientation: 'black',
   theme: 'system',
+  sound: 'normal',
+  celebrate: true,
 };
 
 /** Turns any stored or imported value into valid settings, field by field. */
@@ -69,6 +79,7 @@ export function normalizeSettings(value: unknown): Settings {
   const chosen = Array.isArray(raw.variations) ? ALL_VARIATIONS.filter((v) => (raw.variations as unknown[]).includes(v)) : [];
   return {
     sessionMinutes: int(raw.sessionMinutes, LIMITS.sessionMinutes, d.sessionMinutes),
+    dailyMinimum: int(raw.dailyMinimum, LIMITS.dailyMinimum, d.dailyMinimum),
     // Without any part there would be nothing to train.
     shares: Object.values(shares).some((n) => n > 0) ? shares : { ...d.shares },
     newPositions: int(raw.newPositions, LIMITS.newPositions, d.newPositions),
@@ -88,5 +99,7 @@ export function normalizeSettings(value: unknown): Settings {
     maxHint: oneOf(raw.maxHint, [0, 1, 2, 3], d.maxHint),
     orientation: oneOf(raw.orientation, ['black', 'white'], d.orientation),
     theme: oneOf(raw.theme, ['system', 'light', 'dark'], d.theme),
+    sound: oneOf(raw.sound, ['off', 'quiet', 'normal'], d.sound),
+    celebrate: typeof raw.celebrate === 'boolean' ? raw.celebrate : d.celebrate,
   };
 }

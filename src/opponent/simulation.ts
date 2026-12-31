@@ -15,17 +15,22 @@ export interface GameRules {
 }
 
 /**
- * Plays one game through the repertoire and returns Black's decisions in order,
- * or null when no game can satisfy the rules.
+ * Prepares games through the repertoire. The result draws one game per call and
+ * returns Black's decisions in order. Null when no game can satisfy the rules.
  *
  * Black always continues with the repertoire move, because a wrong answer is
  * corrected before the game goes on. White's moves are drawn by weight, given
  * that the goal is reached: each weight is multiplied by the chance of still
  * reaching it. That equals drawing freely and throwing away unsuitable games.
  */
-export function simulateGame(graph: RepertoireGraph, start: GraphNode, { statistics, style }: Opponent, random: () => number, { allowed, goal }: GameRules): GraphNode[] | null {
+export function prepareGames(graph: RepertoireGraph, start: GraphNode, { statistics, style }: Opponent, { allowed, goal }: GameRules): ((random: () => number) => GraphNode[]) | null {
   const known = new Map<string, number>();
-  const replies = (node: GraphNode) => drawWeights(node, statistics, style).map((r) => ({ node: graph.nodes.get(r.edge.to)!, weight: r.weight }));
+  const weighted = new Map<GraphNode, { node: GraphNode; weight: number }[]>();
+  const replies = (node: GraphNode) => {
+    let list = weighted.get(node);
+    if (!list) weighted.set(node, (list = drawWeights(node, statistics, style).map((r) => ({ node: graph.nodes.get(r.edge.to)!, weight: r.weight }))));
+    return list;
+  };
 
   /** Chance that a game going on from here reaches the goal. */
   const chance = (node: GraphNode, last: GraphNode | null): number => {
@@ -46,21 +51,23 @@ export function simulateGame(graph: RepertoireGraph, start: GraphNode, { statist
   };
   if (chance(start, null) <= 0) return null;
 
-  const decisions: GraphNode[] = [];
-  let node = start;
-  for (;;) {
-    if (node.decision) {
-      if (!allowed(node)) return decisions;
-      decisions.push(node);
-      node = graph.nodes.get(node.edges[0]!.to)!;
-      continue;
+  return (random) => {
+    const decisions: GraphNode[] = [];
+    let node = start;
+    for (;;) {
+      if (node.decision) {
+        if (!allowed(node)) return decisions;
+        decisions.push(node);
+        node = graph.nodes.get(node.edges[0]!.to)!;
+        continue;
+      }
+      const last = decisions.at(-1) ?? null;
+      const options = replies(node).map((o) => ({ ...o, weight: o.weight * chance(o.node, last) })).filter((o) => o.weight > 0);
+      if (options.length === 0) return decisions;
+      let rest = random() * options.reduce((sum, o) => sum + o.weight, 0);
+      node = (options.find((o) => (rest -= o.weight) < 0) ?? options.at(-1)!).node;
     }
-    const last = decisions.at(-1) ?? null;
-    const options = replies(node).map((o) => ({ ...o, weight: o.weight * chance(o.node, last) })).filter((o) => o.weight > 0);
-    if (options.length === 0) return decisions;
-    let rest = random() * options.reduce((sum, o) => sum + o.weight, 0);
-    node = (options.find((o) => (rest -= o.weight) < 0) ?? options.at(-1)!).node;
-  }
+  };
 }
 
 /** Moves up to the last of the given decisions of one game, in the order in which they were played. */

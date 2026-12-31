@@ -1,5 +1,6 @@
 import { START_FEN, playMove, positionKey, sideToMove } from '../chess/position';
-import type { GraphNode, RepertoireGraph, RepertoireSpec, VariationId } from './types';
+import { describeEngineMove, type EngineMoves } from './engine';
+import type { GraphNode, PositionSpec, RepertoireGraph, RepertoireSpec, VariationId } from './types';
 
 export class RepertoireError extends Error {
   constructor(readonly problems: string[]) {
@@ -14,7 +15,7 @@ const words = (line: string): string[] => line.split(' ').filter(Boolean);
  * Builds the position graph and validates it. Move orders that reach the same
  * position share one node. Throws a RepertoireError listing every problem.
  */
-export function buildGraph(spec: RepertoireSpec): RepertoireGraph {
+export function buildGraph(spec: RepertoireSpec, engine: Readonly<Record<string, EngineMoves>> = {}): RepertoireGraph {
   const problems: string[] = [];
   const nodes = new Map<string, GraphNode>();
   const decisionsById = new Map<string, GraphNode>();
@@ -61,6 +62,7 @@ export function buildGraph(spec: RepertoireSpec): RepertoireGraph {
         continue;
       }
       node.decision = p;
+      node.engine = engine[p.id];
       node.variation = v.id;
       decisionsById.set(p.id, node);
       addLine([...words(p.after), p.play], v.id, p.id);
@@ -115,11 +117,15 @@ export function buildGraph(spec: RepertoireSpec): RepertoireGraph {
   return { version: spec.version, rootKey, nodes, decisionsById, variations: spec.variations };
 }
 
+/** All moves the authors commented on, the repertoire move first. */
+export const listedMoves = (d: PositionSpec): string[] => [d.play, ...[...(d.also ?? []), ...(d.outside ?? []), ...(d.mistakes ?? [])].map((m) => m.move)];
+
 export type MoveVerdict =
   | { kind: 'preferred' }
   | { kind: 'accepted'; note: string }
-  | { kind: 'mistake'; note: string }
-  /** Legal, but not part of the repertoire. Says nothing about its quality. */
+  /** `byEngine`: not commented on by the authors, only rated by Stockfish. */
+  | { kind: 'mistake'; note: string; byEngine?: true }
+  /** Legal, but not part of the repertoire. Not an error in chess terms. */
   | { kind: 'outside'; note?: string };
 
 export function judgeMove(node: GraphNode, san: string): MoveVerdict {
@@ -132,6 +138,11 @@ export function judgeMove(node: GraphNode, san: string): MoveVerdict {
     if (mistake) return { kind: 'mistake', note: mistake.note };
     const outside = d.outside?.find((m) => m.move === san);
     if (outside) return { kind: 'outside', note: outside.note };
+    const rated = node.engine?.[san];
+    if (rated) {
+      const { mistake: bad, note } = describeEngineMove(rated, node.fen, d);
+      return bad ? { kind: 'mistake', note, byEngine: true } : { kind: 'outside', note };
+    }
   }
   return { kind: 'outside' };
 }

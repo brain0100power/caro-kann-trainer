@@ -11,7 +11,7 @@ Static client-side app: React, strict TypeScript, Vite. No backend, accounts, tr
 - `src/repertoire/`: authored data (`data/*.ts`), graph builder with validation, move judgment
 - `src/opponent/`: Lichess client, move statistics, weighted opponent
 - `src/learning/`: scheduling (FSRS), planning, statistics; rules in `docs/LEARNING.md`, keep it in step with the code
-- `src/training/`: exercise rules, attempts, session flow (pure functions)
+- `src/training/`: exercise rules, attempts, session flow, rewards (pure functions)
 - `src/settings/`, `src/storage/`: validated settings; IndexedDB store with an in-memory fallback
 - `src/components/`, `src/features/<mode>/`: UI only
 - `scripts/`: repertoire verification and Stockfish evaluation
@@ -24,6 +24,7 @@ Domain logic does not import React. Pass clocks, randomness and network access i
 - `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:e2e` (builds first): independent, run them in parallel
 - `npm run verify:repertoire`: fast structural check
 - `npm run evaluate:repertoire`: Stockfish check of new or changed positions; required after changing accepted moves or mistakes
+- `npm run evaluate:moves`: Stockfish rating of all other legal moves; required after adding positions or changing listed moves (a full run takes about 10 minutes, unchanged positions are reused)
 
 TypeScript stays on 6.0.x until typescript-eslint supports 7.
 
@@ -36,6 +37,7 @@ TypeScript stays on 6.0.x until typescript-eslint supports 7.
 - Never call a move bad merely because it is outside the repertoire.
 - Never invent statistics, evaluations or sources.
 - Notes in `outside` and `mistakes` appear before a retry, so they must not name an accepted move.
+- Sounds and rewards never influence scheduling or statistics.
 - Attempts are append-only. Repeats and skips never count in statistics.
 - Database changes get a new version block in `src/storage/store.ts`; never edit a released one.
 - Scheduling state is derived from attempts and never stored. Same-day looks never lengthen an interval.

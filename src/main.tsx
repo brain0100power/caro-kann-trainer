@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App';
+import { createPlayer } from './components/sound';
 import { LOGIN_KEY, redirectUri } from './features/opponent/useLichess';
 import { finishLogin, type LoginResult, type PendingLogin } from './opponent/lichess';
 import { memoryStore, openStore, type Store } from './storage/store';
@@ -42,7 +43,7 @@ if (login.kind === 'none' && initial.account && initial.account.expiresAt <= Dat
   initial.account = null;
   await store.saveAccount(null).catch((e: unknown) => console.error('The old sign-in could not be removed', e));
 }
-const env = { now: () => Date.now(), random: Math.random, newId: () => crypto.randomUUID() };
+const env = { now: () => Date.now(), random: Math.random, newId: () => crypto.randomUUID(), playSound: createPlayer() };
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

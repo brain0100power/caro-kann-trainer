@@ -10,6 +10,8 @@ import { planSession, type SessionRequest } from './learning/plan';
 import type { Account, LoginResult } from './opponent/lichess';
 import { MIN_GAMES } from './opponent/frequencies';
 import { describeFilters, whiteNodes, type Statistics } from './opponent/statistics';
+import type { EngineMoves } from './repertoire/engine';
+import engineMoves from './repertoire/engine-moves.json';
 import { buildGraph } from './repertoire/graph';
 import { repertoireSpec } from './repertoire/index';
 import type { Settings } from './settings/settings';
@@ -19,7 +21,7 @@ import { withoutFuture, type Attempt } from './training/attempts';
 import { hasEvidence, lookUp, showAnswer } from './training/exercise';
 import { isFinished, startSession, stopSession, toAttempt, type Session } from './training/session';
 
-const graph = buildGraph(repertoireSpec);
+const graph = buildGraph(repertoireSpec, engineMoves.positions as unknown as Record<string, EngineMoves>);
 
 const TABS = [
   ['train', 'Train'],
@@ -166,7 +168,7 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
           onStudy={study}
         />
       )}
-      {tab === 'learn' && <LearnView key={studyLine.join(' ')} graph={graph} statistics={statistics} source={source} initialLine={studyLine} initialOrientation={settings.orientation} />}
+      {tab === 'learn' && <LearnView key={studyLine.join(' ')} graph={graph} statistics={statistics} source={source} initialLine={studyLine} initialOrientation={settings.orientation} playSound={(name) => env.playSound(name, settings.sound)} />}
       {tab === 'progress' && (
         <ProgressView
           input={{ graph, attempts, memories, encounter, targetRetention: settings.retention / 100, selected: settings.variations, now: planInput.now }}
@@ -182,6 +184,8 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
           lichess={lichess}
           now={planInput.now}
           onChange={(s) => {
+            // Lets the user hear the chosen volume.
+            if (s.sound !== settings.sound) env.playSound('correct', s.sound);
             setSettings(s);
             save(store.saveSettings(s));
           }}

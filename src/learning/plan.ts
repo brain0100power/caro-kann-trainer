@@ -1,10 +1,10 @@
 import type { GraphNode, RepertoireGraph, VariationId } from '../repertoire/types';
 import type { Settings } from '../settings/settings';
-import { simulateGame, type GameRules } from '../opponent/simulation';
+import { prepareGames, type GameRules } from '../opponent/simulation';
 import type { Statistics } from '../opponent/statistics';
 import type { Attempt } from '../training/attempts';
 import { MAX_STEP_MS, type SessionItem } from '../training/session';
-import { dueDay, isOpenMistake, retrievability, seenOn, trainingDay, type Memory } from './memory';
+import { dueDay, isOpenMistake, needsPractice, retrievability, seenOn, trainingDay, type Memory } from './memory';
 
 export type Random = () => number;
 export type MistakeFilter = 'recurring' | 'recent' | 'all';
@@ -22,6 +22,8 @@ export interface SessionPlan {
   /** Exercises per kind outside of games. In drills, `reviews` includes positions that are not due yet. */
   parts: Record<Part, number>;
   games: number;
+  /** Exercises beyond the plan, added to reach the daily minimum. */
+  extra: number;
   /** Training time after which no further planned position is started. */
   limitMs: number | null;
   estimateMs: number;
@@ -188,14 +190,17 @@ function mergeSlots(main: readonly GraphNode[], slot: { every: number; first: nu
   return [...taken];
 }
 
-/** Positions with an open problem, most frequent and most recent problems first. */
-export function openMistakes(input: PlanInput, filter: MistakeFilter): GraphNode[] {
+/**
+ * Positions missed and not solved since, most frequent and most recent problems
+ * first. `confirming` adds those solved since, which still need another day.
+ */
+export function openMistakes(input: PlanInput, filter: MistakeFilter, confirming = false): GraphNode[] {
   const c = contextOf(input);
   const problem = (n: GraphNode) => memoryOf(c, n)!;
   return selected(c)
     .filter((n) => {
       const m = memoryOf(c, n);
-      if (!m || !isOpenMistake(m)) return false;
+      if (!m || !(confirming ? isOpenMistake(m) : needsPractice(m))) return false;
       return filter === 'all' || (filter === 'recurring' ? m.problems >= 2 : c.day - m.lastProblem!.day < RECENT_DAYS);
     })
     .sort((a, b) => problem(b).problems - problem(a).problems || problem(b).lastProblem!.at - problem(a).lastProblem!.at);
@@ -219,13 +224,14 @@ function planGames(c: Context, wanted: number, variation: VariationId | 'all', d
     allowed: (n) => !daily || memoryOf(c, n) !== undefined,
     goal: isWanted,
   };
+  const draw = prepareGames(c.graph, start, { statistics: c.statistics, style: c.settings.style }, rules);
+  if (!draw) return [];
   const shown = new Set<string>(daily ? c.seen : []);
   const isNew = (n: GraphNode) => !shown.has(idOf(n));
   const games: GraphNode[][] = [];
   let left = wanted;
   for (let tries = 0; left > 0 && tries < 200; tries++) {
-    let game = simulateGame(c.graph, start, { statistics: c.statistics, style: c.settings.style }, random, rules);
-    if (!game) break;
+    let game = draw(random);
     if (!spec) game = game.slice(game.findLastIndex((n) => !isWanted(n)) + 1);
     // Daily games are short: the last moves count more than the first ones, which come up all the time.
     while (daily && game.filter(isNew).length > Math.max(2, left)) game = game.slice(1);
@@ -251,12 +257,13 @@ export function planSession(input: PlanInput, request: SessionRequest, random: R
   const pace = measurePace(c.attempts);
   // Missed positions come back once, so they take time as well.
   const costMs = pace.stepMs * (1 + (s.repeatMissed ? pace.missRate : 0));
-  const finish = (parts: Record<Part, GraphNode[]>, limitMs: number | null, games: GraphNode[][] = []): SessionPlan => {
-    const items = toItems(arrange(parts, random), games);
+  const finish = (parts: Record<Part, GraphNode[]>, limitMs: number | null, games: GraphNode[][] = [], extra: GraphNode[] = []): SessionPlan => {
+    const items = toItems([...arrange(parts, random), ...interleave(extra, random)], games);
     return {
       items,
       parts: { reviews: parts.reviews.length, fresh: parts.fresh.length, mistakes: parts.mistakes.length },
       games: games.length,
+      extra: extra.length,
       limitMs,
       estimateMs: items.length * costMs,
     };
@@ -302,14 +309,18 @@ export function planSession(input: PlanInput, request: SessionRequest, random: R
   const introducedToday = [...c.memories.values()].filter((m) => m.firstDay === c.day && c.graph.decisionsById.has(m.positionId)).length;
   const fresh = orderFresh(c, pool.filter((n) => !memoryOf(c, n))).slice(0, Math.max(0, s.newPositions - introducedToday));
   // Due mistakes belong to the reviews, unless those are switched off.
-  const mistakes = openMistakes(c, 'all').filter((n) => !inGames.has(n) && !c.seen.has(idOf(n)) && (s.shares.reviews === 0 || !isDue(c, memoryOf(c, n)!)));
+  const mistakes = openMistakes(c, 'all', true).filter((n) => !inGames.has(n) && !c.seen.has(idOf(n)) && (s.shares.reviews === 0 || !isDue(c, memoryOf(c, n)!)));
   const weights = { reviews: s.shares.reviews, fresh: s.shares.fresh * relief, mistakes: s.shares.mistakes };
   const counts = allocate(slots, weights, { reviews: due.length, fresh: fresh.length, mistakes: mistakes.length });
-  return finish(
-    { reviews: orderReviews(c, due).slice(0, counts.reviews), fresh: fresh.slice(0, counts.fresh), mistakes: mistakes.slice(0, counts.mistakes) },
-    limitMs,
-    games,
-  );
+  const parts = { reviews: orderReviews(c, due).slice(0, counts.reviews), fresh: fresh.slice(0, counts.fresh), mistakes: mistakes.slice(0, counts.mistakes) };
+
+  // A short plan is filled up: first with practised positions that are closest to being forgotten, then with new ones.
+  const planned = new Set([...inGames, ...Object.values(parts).flat()]);
+  const missing = Math.max(0, Math.min(s.dailyMinimum, allSlots) - planned.size);
+  const left = pool.filter((n) => !planned.has(n));
+  const early = s.shares.reviews > 0 ? orderReviews(c, left.filter((n) => memoryOf(c, n))) : [];
+  const more = s.shares.fresh > 0 && s.newPositions > 0 ? orderFresh(c, left.filter((n) => !memoryOf(c, n))) : [];
+  return finish(parts, limitMs, games, [...early, ...more].slice(0, missing));
 }
 
 /** Mixes variations within groups of ten, so that the most important positions still come early. */

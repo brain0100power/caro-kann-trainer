@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { Source } from '../../opponent/statistics';
 import { formatDay, plural } from '../../components/format';
+import { dayStreak, bestCombo } from '../../training/rewards';
 import { dueOverview, openMistakes, planSession, type MistakeFilter, type PlanInput, type SessionRequest } from '../../learning/plan';
 import { seeded } from '../../training/random';
 import type { VariationId } from '../../repertoire/types';
@@ -17,16 +18,21 @@ export function StartScreen({ input, seed, source, onStart }: { input: PlanInput
   const plan = (request: SessionRequest) => planSession(input, request, seeded(seed));
   const daily = plan({ mode: 'daily' });
   const { reviews, fresh, mistakes } = daily.parts;
-  const contents = ([[daily.games, 'simulated game'], [reviews, 'due review'], [fresh, 'new position'], [mistakes, 'earlier mistake']] as const)
+  const contents = ([[daily.games, 'simulated game'], [reviews, 'due review'], [fresh, 'new position'], [mistakes, 'earlier mistake'], [daily.extra, 'extra exercise']] as const)
     .filter(([n]) => n > 0)
     .map(([n, name]) => plural(n, name))
     .join(', ');
+  const onlyExtra = daily.extra > 0 && daily.extra === daily.items.length;
   const { due, nextDay } = dueOverview(input);
   const practised = [...memories.keys()].filter((id) => graph.decisionsById.has(id)).length;
 
   const counts = new Map(FILTERS.map(([id]) => [id, openMistakes(input, id).length]));
   const [chosen, setChosen] = useState<MistakeFilter | null>(null);
-  const filter = chosen ?? (counts.get('recurring')! > 0 ? 'recurring' : 'all');
+  // A chosen list that has become empty gives way to one with positions.
+  const filter = chosen && counts.get(chosen)! > 0 ? chosen : counts.get('recurring')! > 0 ? 'recurring' : 'all';
+  const confirming = openMistakes(input, 'all', true).length - counts.get('all')!;
+  const days = dayStreak(input.attempts, input.now);
+  const best = bestCombo(input.attempts);
   const [variation, setVariation] = useState<VariationId | 'all'>('all');
   const [opening, setOpening] = useState<VariationId | 'all'>('all');
   const drill = plan({ mode: 'drill', variation });
@@ -36,13 +42,20 @@ export function StartScreen({ input, seed, source, onStart }: { input: PlanInput
     <main className="page">
       <h2>Train</h2>
       <p>You get a position from the repertoire and play Black's move from memory.</p>
+      {settings.celebrate && days > 0 && (
+        <ul className="rewards" data-testid="streaks">
+          <li><strong>{days}</strong> {days === 1 ? 'training day' : 'training days in a row'}</li>
+          <li><strong>{best}</strong> best run of correct moves</li>
+        </ul>
+      )}
 
       <section className="card" aria-labelledby="daily-title">
         <h3 id="daily-title">Daily training</h3>
         {daily.items.length > 0 ? (
           <>
+            {onlyExtra && <p data-testid="all-done"><strong>Everything planned for today is done.</strong> You can still train more.</p>}
             <p data-testid="plan">{contents}. About {plural(Math.max(1, Math.round(daily.estimateMs / 60_000)), 'minute')}.</p>
-            <button className="primary" onClick={() => onStart({ mode: 'daily' })}>Start training</button>
+            <button className="primary" onClick={() => onStart({ mode: 'daily' })}>{onlyExtra ? 'Train more' : 'Start training'}</button>
           </>
         ) : (
           <p data-testid="plan">
@@ -80,10 +93,10 @@ export function StartScreen({ input, seed, source, onStart }: { input: PlanInput
       <section className="card" aria-labelledby="mistakes-title">
         <h3 id="mistakes-title">Mistakes</h3>
         {counts.get('all') === 0 ? (
-          <p data-testid="mistakes">No open mistakes in the selected variations. Positions appear here after a wrong move, a hint or a shown answer.</p>
+          <p data-testid="mistakes">{confirming > 0 ? 'All mistakes solved!' : 'No open mistakes in the selected variations. Positions appear here after a wrong move, a hint or a shown answer.'}</p>
         ) : (
           <>
-            <p data-testid="mistakes">A position stays open until you recall it unaided on two separate days.</p>
+            <p data-testid="mistakes">A position leaves this list as soon as you solve it here without help.</p>
             <div className="field">
               <label htmlFor="mistake-filter">Mistakes to practise</label>
               <select id="mistake-filter" value={filter} onChange={(e) => setChosen(e.target.value as MistakeFilter)}>
@@ -93,6 +106,7 @@ export function StartScreen({ input, seed, source, onStart }: { input: PlanInput
             <button disabled={counts.get(filter) === 0} onClick={() => onStart({ mode: 'mistakes', filter })}>Practise mistakes</button>
           </>
         )}
+        {confirming > 0 && <p className="hint" data-testid="confirming">{plural(confirming, 'solved position')} will come back in the daily training on another day, to make sure {confirming === 1 ? 'it' : 'they'} stuck.</p>}
       </section>
 
       <section className="card" aria-labelledby="drill-title">

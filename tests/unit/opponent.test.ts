@@ -3,7 +3,7 @@ import { playMove, positionKey, START_FEN } from '../../src/chess/position';
 import { encounterChances } from '../../src/learning/encounter';
 import { MIN_GAMES, drawWeights, moveShares, type Style } from '../../src/opponent/frequencies';
 import { downloadStatistics, explorerUrl, finishLogin, parseExplorer, revokeToken, startLogin, type DownloadOptions } from '../../src/opponent/lichess';
-import { playedLine, simulateGame, type GameRules } from '../../src/opponent/simulation';
+import { playedLine, prepareGames, type GameRules, type Opponent } from '../../src/opponent/simulation';
 import { describeFilters, filterKey, whiteNodes, type Filters, type Statistics } from '../../src/opponent/statistics';
 import { buildGraph } from '../../src/repertoire/graph';
 import { repertoireSpec } from '../../src/repertoire/index';
@@ -11,7 +11,7 @@ import { seeded } from '../helpers';
 
 const graph = buildGraph(repertoireSpec);
 const nodeAfter = (line: string) => graph.nodes.get(positionKey(line.split(' ').reduce((f, san) => playMove(f, san)!.fen, START_FEN)))!;
-const second = nodeAfter('e4 c6'); // d4 Nc3 Nf3 c4 d3 f4 Bc4
+const second = nodeAfter('e4 c6');
 const filters: Filters = { database: 'lichess', ratingFrom: 1400, ratingTo: 1600, speeds: ['rapid', 'blitz'] };
 const statistics = (moves: Record<string, number>, total = Object.values(moves).reduce((a, b) => a + b, 0)): Statistics => ({
   key: filterKey(filters), positions: { [second.key]: { total, moves, fetchedAt: 0 } },
@@ -21,7 +21,7 @@ describe('move shares', () => {
   it('come from the games, including moves outside the repertoire in the total', () => {
     const { source, moves } = moveShares(second, statistics({ d4: 600, Nf3: 200, h4: 200 }));
     expect(source).toBe('games');
-    expect(Object.fromEntries(moves.map((m) => [m.edge.san, m.share]))).toEqual({ d4: 0.6, Nf3: 0.2, Nc3: 0, c4: 0, d3: 0, f4: 0, Bc4: 0 });
+    expect(Object.fromEntries(moves.map((m) => [m.edge.san, m.share]))).toEqual({ ...Object.fromEntries(second.edges.map((e) => [e.san, 0])), d4: 0.6, Nf3: 0.2 });
   });
 
   it.each([['no data', null], ['too few games', statistics({ h4: MIN_GAMES - 1 })]])('are estimated with %s', (_, data) => {
@@ -34,14 +34,16 @@ describe('move shares', () => {
 
 const root = graph.nodes.get(graph.rootKey)!;
 const free: GameRules = { allowed: () => true, goal: () => true };
+const simulateGame = (g: typeof graph, start: typeof root, opponent: Opponent, random: () => number, rules: GameRules) => prepareGames(g, start, opponent, rules)?.(random) ?? null;
 
 describe('drawing a move', () => {
   const data = statistics({ d4: 800, Nf3: 200 });
   const count = (style: Style, stats: Statistics | null = data, n = 4000) => {
     const random = seeded(3);
+    const draw = prepareGames(graph, root, { statistics: stats, style }, free)!;
     const result: Record<string, number> = {};
     for (let i = 0; i < n; i++) {
-      const san = simulateGame(graph, root, { statistics: stats, style }, random, free)![1]!.line[2]!;
+      const san = draw(random)[1]!.line[2]!;
       result[san] = (result[san] ?? 0) + 1 / n;
     }
     return result;
@@ -58,7 +60,7 @@ describe('drawing a move', () => {
     expect(count('varied').d4).toBeCloseTo(0.67, 1);
     const even = count('even');
     expect(Object.keys(even)).toHaveLength(second.edges.length);
-    for (const share of Object.values(even)) expect(share).toBeCloseTo(1 / 7, 1);
+    for (const share of Object.values(even)) expect(share).toBeCloseTo(1 / second.edges.length, 1);
   });
 
   it('is reproducible and survives the edges of the random range', () => {
@@ -103,11 +105,12 @@ describe('games with a goal', () => {
 
   it('always reach it, with the same proportions as drawing freely and discarding the rest', () => {
     const goal = (n: { variation: string }) => n.variation === 'fantasy' || n.variation === 'panov';
-    const count = (draw: () => ReturnType<typeof play>) => {
+    const count = (rules: Partial<GameRules>, random: () => number) => {
+      const draw = prepareGames(graph, root, opponent, { ...free, ...rules })!;
       let fantasy = 0;
       let all = 0;
-      while (all < 1500) {
-        const last = draw()!.at(-1)!;
+      while (all < 6000) {
+        const last = draw(random).at(-1)!;
         if (!goal(last)) continue;
         all++;
         if (last.variation === 'fantasy') fantasy++;
@@ -116,7 +119,7 @@ describe('games with a goal', () => {
     };
     const [a, b] = [seeded(1), seeded(2)];
     for (let i = 0; i < 50; i++) expect(goal(play({ goal }, a)!.at(-1)!)).toBe(true);
-    expect(Math.abs(count(() => play({ goal }, a)) - count(() => play({}, b)))).toBeLessThan(0.05);
+    expect(Math.abs(count({ goal }, a) - count({}, b))).toBeLessThan(0.03);
   });
 
   it('do not exist when White never plays the moves that lead there', () => {

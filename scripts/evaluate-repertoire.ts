@@ -6,26 +6,15 @@
  *
  * Usage: npm run evaluate:repertoire [-- nodes]
  */
-import { spawn } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
-import { availableParallelism } from 'node:os';
-import { createInterface } from 'node:readline';
 import { playMove } from '../src/chess/position';
 import { buildGraph } from '../src/repertoire/graph';
 import { repertoireSpec } from '../src/repertoire/index';
 import type { PositionSpec } from '../src/repertoire/types';
+import { ENGINE_NAME, toCp, withEngines, type Score } from './engine';
 
 const NODES = Number(process.argv[2] ?? 400_000);
-const WORKERS = Math.max(1, Math.min(7, Math.floor(availableParallelism() / 2)));
-const enginePath = createRequire(import.meta.url).resolve('stockfish/bin/stockfish-19-single.js');
 
-interface Score {
-  cp?: number;
-  mate?: number;
-  depth: number;
-  pv: string[];
-}
 type Role = 'play' | 'also' | 'outside' | 'mistake';
 
 interface Row {
@@ -33,48 +22,6 @@ interface Row {
   fen: string;
   best: { move: string; score: Score };
   moves: { move: string; role: Role; loss: number; score: Score }[];
-}
-
-const toCp = (s: Score): number => s.cp ?? (s.mate! > 0 ? 10_000 - s.mate! : -10_000 - s.mate!);
-
-class Engine {
-  private proc = spawn(process.execPath, [enginePath], { stdio: ['pipe', 'pipe', 'inherit'] });
-  private onLine: (line: string) => void = () => {};
-  constructor() {
-    createInterface({ input: this.proc.stdout }).on('line', (l) => this.onLine(l));
-  }
-  private ask(commands: string[], until: string, each: (l: string) => void = () => {}): Promise<string> {
-    return new Promise((resolve) => {
-      this.onLine = (l) => {
-        each(l);
-        if (l.startsWith(until)) resolve(l);
-      };
-      for (const c of commands) this.proc.stdin.write(`${c}\n`);
-    });
-  }
-  async init(): Promise<void> {
-    await this.ask(['uci'], 'uciok');
-    await this.ask(['setoption name Hash value 64', 'isready'], 'readyok');
-  }
-  async search(fen: string, only?: string): Promise<{ uci: string; score: Score }> {
-    let score: Score | undefined;
-    await this.ask(['ucinewgame', 'isready'], 'readyok');
-    const done = await this.ask(
-      [`position fen ${fen}`, `go nodes ${NODES}${only ? ` searchmoves ${only}` : ''}`],
-      'bestmove',
-      (l) => {
-        const m = /^info depth (\d+) .*?score (cp|mate) (-?\d+)(?! (?:lower|upper)bound).*? pv (.+)$/.exec(l);
-        if (m && !/(lower|upper)bound/.test(l)) {
-          score = { [m[2]!]: Number(m[3]), depth: Number(m[1]), pv: m[4]!.trim().split(' ').slice(0, 8) } as unknown as Score;
-        }
-      },
-    );
-    if (!score) throw new Error(`No score for ${fen}`);
-    return { uci: done.split(' ')[1]!, score };
-  }
-  quit(): void {
-    this.proc.stdin.end('quit\n');
-  }
 }
 
 const graph = buildGraph(repertoireSpec);
@@ -100,32 +47,23 @@ const queue = [...graph.decisionsById.values()].filter((node) => {
 });
 const searched = queue.length;
 
-await Promise.all(
-  Array.from({ length: Math.min(WORKERS, queue.length) }, async () => {
-    const engine = new Engine();
-    await engine.init();
-    for (let node = queue.shift(); node; node = queue.shift()) {
-      const d = node.decision!;
-      const root = await engine.search(node.fen);
-      const scored = [];
-      for (const l of listedMoves(d)) {
-        const uci = playMove(node.fen, l.move)!.uci;
-        scored.push({ ...l, score: uci === root.uci ? root.score : (await engine.search(node.fen, uci)).score });
-      }
-      const top = Math.max(toCp(root.score), ...scored.map((s) => toCp(s.score)));
-      const from = root.uci.slice(0, 2);
-      const best = playMove(node.fen, { from, to: root.uci.slice(2, 4), promotion: 'q' })!.san;
-      rows.push({ id: d.id, fen: node.key, best: { move: best, score: root.score }, moves: scored.map((s) => ({ ...s, loss: top - toCp(s.score) })) });
-    }
-    engine.quit();
-  }),
-);
+await withEngines(queue, NODES, async (engine, node) => {
+  const d = node.decision!;
+  const [root] = await engine.search(node.fen);
+  const scored = [];
+  for (const l of listedMoves(d)) {
+    const uci = playMove(node.fen, l.move)!.uci;
+    scored.push({ ...l, score: uci === root!.pv[0] ? root! : (await engine.search(node.fen, { only: uci }))[0]! });
+  }
+  const top = Math.max(toCp(root!), ...scored.map((s) => toCp(s.score)));
+  rows.push({ id: d.id, fen: node.key, best: { move: playMove(node.fen, root!.pv[0]!)!.san, score: root! }, moves: scored.map((s) => ({ ...s, loss: top - toCp(s.score) })) });
+});
 
 const order = [...graph.decisionsById.keys()];
 rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 writeFileSync(
   file,
-  `${JSON.stringify({ engine: 'Stockfish 19 (npm stockfish 19.0.2, single-threaded WASM)', nodes: NODES, repertoire: graph.version, positions: rows }, null, 1)}\n`,
+  `${JSON.stringify({ engine: ENGINE_NAME, nodes: NODES, repertoire: graph.version, positions: rows }, null, 1)}\n`,
 );
 
 const show = (s: Score): string => (s.cp !== undefined ? (s.cp / 100).toFixed(2) : `#${s.mate}`);

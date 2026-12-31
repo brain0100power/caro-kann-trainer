@@ -8,12 +8,14 @@ interface Props {
   lastMove?: { from: string; to: string };
   /** Square to point out, for example as a hint. */
   highlight?: string;
+  /** Draws an arrow along the last move, to point out a move the user did not play. */
+  arrow?: boolean;
   disabled?: boolean;
   /** Called with a legal move. Returns whether the move should stay on the board. */
   onMove: (move: PlayedMove) => boolean;
 }
 
-export function Board({ fen, orientation, lastMove, highlight, disabled = false, onMove }: Props) {
+export function Board({ fen, orientation, lastMove, highlight, arrow = false, disabled = false, onMove }: Props) {
   // The selection belongs to one position, so it disappears when the position changes.
   const [selection, setSelection] = useState<{ fen: string; square: string } | null>(null);
   const selected = !disabled && selection?.fen === fen ? selection.square : null;
@@ -43,6 +45,7 @@ export function Board({ fen, orientation, lastMove, highlight, disabled = false,
         squareStyles,
         animationDurationInMs: 150,
         allowDrawingArrows: false,
+        arrows: arrow && lastMove ? [{ startSquare: lastMove.from, endSquare: lastMove.to, color: '#3c9a6a' }] : [],
         allowDragging: !disabled,
         darkSquareStyle: { backgroundColor: '#7b8f9e' },
         lightSquareStyle: { backgroundColor: '#e6eaec' },

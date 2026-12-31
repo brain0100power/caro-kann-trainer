@@ -23,9 +23,10 @@ interface Props {
   /** Moves to open with, for example a position missed in training. */
   initialLine: readonly string[];
   initialOrientation: 'white' | 'black';
+  playSound: (name: 'move' | 'capture') => void;
 }
 
-export function LearnView({ graph, statistics, source, initialLine, initialOrientation }: Props) {
+export function LearnView({ graph, statistics, source, initialLine, initialOrientation, playSound }: Props) {
   const [walk, setWalk] = useState(() => walkLine(graph, initialLine));
   const [orientation, setOrientation] = useState(initialOrientation);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -39,6 +40,7 @@ export function LearnView({ graph, statistics, source, initialLine, initialOrien
   const onMove = (move: PlayedMove): boolean => {
     const edge = node.edges.find((e) => e.uci === move.uci);
     if (edge) {
+      playSound(moveSound(edge.san));
       setFeedback(null);
       setWalk(follow(walk, edge));
       return true;
@@ -101,7 +103,7 @@ export function LearnView({ graph, statistics, source, initialLine, initialOrien
           {feedback?.key === node.key && <MoveFeedback feedback={feedback} blackToMove={blackToMove} />}
         </div>
 
-        <Moves node={node} statistics={statistics} source={source} onFollow={(e) => { setFeedback(null); setWalk(follow(walk, e)); }} />
+        <Moves node={node} statistics={statistics} source={source} onFollow={(e) => { playSound(moveSound(e.san)); setFeedback(null); setWalk(follow(walk, e)); }} />
         {node.decision && <Explanation position={node.decision} />}
 
         <details>
@@ -118,9 +120,11 @@ export function LearnView({ graph, statistics, source, initialLine, initialOrien
   );
 }
 
+const moveSound = (san: string): 'move' | 'capture' => (san.includes('x') ? 'capture' : 'move');
+
 function MoveFeedback({ feedback: { san, verdict }, blackToMove }: { feedback: Feedback; blackToMove: boolean }) {
   if (verdict.kind === 'accepted') return <p className="note good"><strong>{san}</strong> is an accepted alternative. {verdict.note}</p>;
-  if (verdict.kind === 'mistake') return <p className="note bad"><strong>{san}</strong> is a typical mistake. {verdict.note}</p>;
+  if (verdict.kind === 'mistake') return <p className="note bad"><strong>{san}</strong> is a {verdict.byEngine ? '' : 'typical '}mistake. {verdict.note}</p>;
   const note = verdict.kind === 'outside' ? verdict.note : undefined;
   return (
     <p className="note">

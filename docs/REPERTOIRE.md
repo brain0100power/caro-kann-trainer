@@ -17,17 +17,15 @@ Content lives in `src/repertoire/data/`. Run `npm run verify:repertoire` for cur
 
 - Moves and explanations were written from general opening knowledge by Claude, not copied from a book or database.
 - Notation, legality and transpositions: checked by code.
+- All other legal moves: rated by Stockfish 19 with 1.5 million nodes per position, spread over all moves. This is shallower and only meant to tell good, slightly worse and bad moves apart. Results: `src/repertoire/engine-moves.json`.
+- Explanations: a test (`tests/unit/explanations.test.ts`) replays quoted lines and checks that named pieces and moves fit the board.
 - Accepted moves and listed mistakes: checked with Stockfish 19 at 400,000 nodes (depth about 16-20). This is a filter for errors, not deep analysis. Results: `docs/engine-evaluations.json`.
-- Explanations: reviewed once by a Sonnet subagent on 2026-12-31. No human expert has reviewed them.
-- Move popularity is **not** verified. No opening frequencies are stored yet.
+- Explanations: all 295 positions reviewed by a Sonnet subagent on 2026-12-31; its 10 corrections were applied. No human expert has reviewed them.
+- Version 2 (184 new positions, 2026-12-31) was chosen from the most common White moves in master games (Lichess Opening Explorer) that were not covered, plus moves typical of club games by judgment.
+- The four levels in `frequency.ts` are rough estimates based on master games and judgment, not statistics.
 
-## Known gaps and planned extensions
+## Known gaps
 
-Trimmed to stay near 100 positions; add them once encounter statistics show what matters:
-
-- Advance: 5.Be2 c5 6.Be3 cxd4 7.Nxd4 Ne7 with 8.c4, 8.Nd2 and 8.O-O Nbc6 9.Bb5; 4.Nc3 with 7.Be3 and 7.h4 h5 8.Nf4; 4.Ne2; 4.Nd2
-- Classical: 11.Bf4; 13.Ne4; 6.Bc4 e6 7.N1e2; the 4.Bc4 gambit
-- Panov: 7.Bd3 and 8.Bd2 continuations; 6.Bg5
-- Fantasy: 5.Ne2
-- Exchange: 6.h3
-- Second moves: 2.b3, 2.Qf3 and others
+- Main lines end after about 10 to 14 moves; what follows belongs to the middlegame training (Milestone 5).
+- 5.Bg5 Qb6 in the Tal Variation covers only 6.Bd3.
+- Very rare first moves (2.h3, 2.a3 and similar) are not covered. ...d5 is the answer to nearly all of them.

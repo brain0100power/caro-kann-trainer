@@ -1,3 +1,5 @@
+import type { EngineMoves } from './engine';
+
 export type VariationId =
   | 'advance'
   | 'classical'
@@ -67,6 +69,8 @@ export interface GraphNode {
   /** Present when Black is to move. */
   decision?: PositionSpec;
   edges: GraphEdge[];
+  /** Engine ratings of the legal Black moves without a comment. */
+  engine?: EngineMoves;
 }
 
 export interface RepertoireGraph {

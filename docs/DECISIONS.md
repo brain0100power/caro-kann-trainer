@@ -15,5 +15,8 @@
 12. **Editorial move frequencies.** Without game data, four coarse levels estimate how often White plays a move. They are labelled as estimates in the app.
 13. **Learning rules** (ratings, priority, daily composition, metrics) are documented in `LEARNING.md`.
 14. **Lichess sign-in in the app** (the owner's choice over a bundled snapshot). OAuth with PKCE, no permissions requested, token stored only in this browser's IndexedDB and never exported. Master games need no sign-in (checked on 2026-12-31).
-15. **Statistics are downloaded in advance,** one request at a time for all 65 positions in which White moves, and stored per filter selection. Training never waits for the network.
+15. **Statistics are downloaded in advance,** one request at a time for all positions in which White moves, and stored per filter selection. Training never waits for the network.
 16. **Simulated games are planned before the session.** Black's part of the line is fixed, so a game is a list of positions, and drills, repeats, time limit and statistics work unchanged.
+17. **Every legal move is rated in advance** instead of running Stockfish in the browser during training. Feedback is instant and works offline; the price is a longer script run after changing the repertoire.
+18. **Sounds are synthesized** with the Web Audio API, so there are no audio files, licenses or downloads. Correct answers in a row climb in pitch.
+19. **The daily training is filled up to a minimum** (the owner found short days unsatisfying). Early reviews cost little: FSRS lengthens the interval less when recall was still high.
