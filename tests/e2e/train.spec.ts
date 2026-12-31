@@ -13,6 +13,7 @@ async function current(page: Page) {
   return { node, solution: playMove(node.fen, node.decision!.play)! };
 }
 const feedback = (page: Page) => page.getByTestId('feedback');
+const tile = (page: Page, label: string) => page.locator('.tiles > div').filter({ has: page.getByText(label, { exact: true }) });
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 
 async function setNumber(page: Page, label: RegExp, value: number) {
@@ -79,13 +80,12 @@ test('hints are progressive and prevent an unaided result', async ({ page }) => 
   await expect(hints).toContainText(`It stands on ${solution.from}`);
   await expect(button(page, 'Hint')).toBeDisabled();
   await solve(page);
-  await expect(feedback(page)).toContainText('Correct with a hint');
+  await expect(feedback(page)).toContainText('Correct with help');
 });
 
 test('completes a session, repeats misses without counting them, and survives a reload', async ({ page }) => {
   await page.getByRole('link', { name: 'Settings' }).click();
-  await setNumber(page, /Exercises per session/, 5);
-  await setNumber(page, /New positions/, 5);
+  await setNumber(page, /New positions, at most/, 5);
   await start(page);
   const missed = (await current(page)).node;
   await fail(page);
@@ -97,23 +97,111 @@ test('completes a session, repeats misses without counting them, and survives a 
   expect((await current(page)).node.key).toBe(missed.key);
   await solve(page);
   await button(page, 'Continue').click();
-  await expect(page.getByTestId('result')).toHaveText('4 of 5 recalled from memory.');
+  await expect(page.getByTestId('result')).toHaveText('4 of 5 answered unaided.');
 
   await page.reload();
   await expect(page.getByTestId('practised')).toContainText('5 of');
-  await expect(page.getByTestId('plan')).toContainText('5 exercises (0 to review, 5 new)');
+  await expect(page.getByTestId('plan')).toContainText('Nothing is due today. The next review is due on');
+});
 
-  // Without new positions the next session reviews, starting with what was missed.
+test('schedules a missed position for the next day and tracks progress', async ({ page }) => {
+  await page.clock.setFixedTime(new Date(2027, 0, 10, 18));
+  await page.reload();
+  await page.getByRole('link', { name: 'Progress' }).click();
+  await expect(page.getByTestId('empty')).toBeVisible();
   await page.getByRole('link', { name: 'Settings' }).click();
-  await setNumber(page, /New positions/, 0);
+  await setNumber(page, /New positions, at most/, 2);
+  await page.getByLabel('Repeat missed positions').uncheck();
+  await start(page);
+  const missed = (await current(page)).node;
+  await fail(page);
+  await solve(page);
+  await button(page, 'Continue').click();
+  await button(page, 'Done').click();
+  await expect(page.getByTestId('plan')).toContainText('due on 11 Jan');
+
+  await page.clock.setFixedTime(new Date(2027, 0, 11, 18));
+  await page.reload();
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await setNumber(page, /New positions, at most/, 0);
   await page.getByRole('link', { name: 'Train' }).click();
-  await expect(page.getByTestId('plan')).toContainText('5 to review, 0 new');
+  await expect(page.getByTestId('plan')).toHaveText('1 due review. About 1 minute.');
+  await start(page);
+  expect((await current(page)).node.key).toBe(missed.key);
+  await solve(page);
+  await button(page, 'Continue').click();
+
+  await page.getByRole('link', { name: 'Progress' }).click();
+  await expect(tile(page, 'Recalled unaided')).toContainText('100% (1 of 1)');
+  await expect(tile(page, 'First move correct')).toContainText('67% (2 of 3)');
+  await expect(tile(page, 'Practised')).toContainText('2 of');
+  await page.getByText('Show as a table').click();
+  await expect(page.getByRole('row', { name: '10 Jan 2 1' })).toBeVisible();
+});
+
+test('a miss counts even if the page is reloaded or the session ended before the retry', async ({ page }) => {
+  await start(page);
+  await playWrong(page);
+  await expect(feedback(page)).toContainText('Try again');
+  await page.reload();
+  await expect(page.getByTestId('practised')).toContainText('1 of');
+  await expect(page.getByLabel('Mistakes to practise')).toContainText('All open (1)');
+  await start(page);
+  await button(page, 'Hint').click();
+  await button(page, 'End session').click();
+  await expect(page.getByTestId('result')).toHaveText('0 of 1 answered unaided.');
+  await button(page, 'Done').click();
+  await expect(page.getByLabel('Mistakes to practise')).toContainText('All open (2)');
+});
+
+test('opening Learn mode during an exercise counts as help', async ({ page }) => {
+  await start(page);
+  await page.getByRole('link', { name: 'Learn' }).click();
+  await page.getByRole('link', { name: 'Train' }).click();
+  await expect(page.getByText('You opened Learn mode during this exercise')).toBeVisible();
+  await solve(page);
+  await expect(feedback(page)).toContainText('Correct with help');
+});
+
+test('practises mistakes only after there are some', async ({ page }) => {
+  await expect(page.getByTestId('mistakes')).toContainText('No open mistakes');
+  await start(page);
+  const missed = (await current(page)).node;
+  await fail(page);
+  await button(page, 'End session').click();
+  await expect(page.getByTestId('dropped')).toContainText('11 planned positions were left out');
+  await button(page, 'Done').click();
+  await expect(page.getByLabel('Mistakes to practise')).toHaveValue('all');
+  await page.getByLabel('Mistakes to practise').selectOption('recent');
+  await button(page, 'Practise mistakes').click();
+  expect((await current(page)).node.key).toBe(missed.key);
+  await expect(page.getByTestId('progress')).toHaveText('Exercise 1 of 1');
+});
+
+test('drills a variation chosen in the progress table', async ({ page }) => {
+  await start(page);
+  await solve(page);
+  await page.getByRole('link', { name: 'Progress' }).click();
+  await button(page, 'Train Panov Attack').click();
+  expect((await current(page)).node.variation).toBe('panov');
+  await expect(page.getByTestId('progress')).toHaveText('Exercise 1 of 12');
+});
+
+test('the length and the weights shape the daily training', async ({ page }) => {
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await setNumber(page, /New positions, at most/, 30);
+  await setNumber(page, /Minutes/, 5);
+  await page.getByRole('link', { name: 'Train' }).click();
+  await expect(page.getByTestId('plan')).toContainText('7 new positions');
+  await page.getByRole('link', { name: 'Settings' }).click();
+  await setNumber(page, /Weight of new positions/, 0);
+  await page.getByRole('link', { name: 'Train' }).click();
+  await expect(page.getByTestId('plan')).toContainText('Nothing is due today');
 });
 
 test('opens a missed position in Learn mode', async ({ page }) => {
   await page.getByRole('link', { name: 'Settings' }).click();
-  await setNumber(page, /Exercises per session/, 5);
-  await setNumber(page, /New positions/, 1);
+  await setNumber(page, /New positions, at most/, 1);
   await page.getByLabel('Repeat missed positions').uncheck();
   await start(page);
   const { node } = await current(page);

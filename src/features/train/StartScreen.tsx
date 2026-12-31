@@ -1,0 +1,85 @@
+import { useState } from 'react';
+import { formatDay, plural } from '../../components/format';
+import { dueOverview, openMistakes, planSession, type MistakeFilter, type PlanInput, type SessionRequest } from '../../learning/plan';
+import type { VariationId } from '../../repertoire/types';
+
+const FILTERS: readonly (readonly [MistakeFilter, string])[] = [
+  ['recurring', 'Recurring'],
+  ['recent', 'Last 7 days'],
+  ['all', 'All open'],
+];
+
+export function StartScreen({ input, onStart }: { input: PlanInput; onStart: (request: SessionRequest) => void }) {
+  const { graph, memories, settings } = input;
+  // The numbers do not depend on the random order.
+  const daily = planSession(input, { mode: 'daily' }, () => 0);
+  const { reviews, fresh, mistakes } = daily.parts;
+  const contents = ([[reviews, 'due review'], [fresh, 'new position'], [mistakes, 'earlier mistake']] as const)
+    .filter(([n]) => n > 0)
+    .map(([n, name]) => plural(n, name))
+    .join(', ');
+  const { due, nextDay } = dueOverview(input);
+  const practised = [...memories.keys()].filter((id) => graph.decisionsById.has(id)).length;
+
+  const counts = new Map(FILTERS.map(([id]) => [id, openMistakes(input, id).length]));
+  const [chosen, setChosen] = useState<MistakeFilter | null>(null);
+  const filter = chosen ?? (counts.get('recurring')! > 0 ? 'recurring' : 'all');
+  const [variation, setVariation] = useState<VariationId | 'all'>('all');
+  const drill = planSession(input, { mode: 'drill', variation }, () => 0);
+
+  return (
+    <main className="page">
+      <h2>Train</h2>
+      <p>You get a position from the repertoire and play Black's move from memory.</p>
+
+      <section className="card" aria-labelledby="daily-title">
+        <h3 id="daily-title">Daily training</h3>
+        {daily.positionIds.length > 0 ? (
+          <>
+            <p data-testid="plan">{contents}. About {plural(Math.max(1, Math.round(daily.estimateMs / 60_000)), 'minute')}.</p>
+            <button className="primary" onClick={() => onStart({ mode: 'daily' })}>Start training</button>
+          </>
+        ) : (
+          <p data-testid="plan">
+            {due > 0
+              ? `${plural(due, 'position is', 'positions are')} due, but the weights in the settings leave out reviews.`
+              : `Nothing is due today.${nextDay === null ? '' : ` The next review is due on ${formatDay(nextDay)}.`} For more practice, use a drill.`}
+          </p>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="mistakes-title">
+        <h3 id="mistakes-title">Mistakes</h3>
+        {counts.get('all') === 0 ? (
+          <p data-testid="mistakes">No open mistakes in the selected variations. Positions appear here after a wrong move, a hint or a shown answer.</p>
+        ) : (
+          <>
+            <p data-testid="mistakes">A position stays open until you recall it unaided on two separate days.</p>
+            <div className="field">
+              <label htmlFor="mistake-filter">Mistakes to practise</label>
+              <select id="mistake-filter" value={filter} onChange={(e) => setChosen(e.target.value as MistakeFilter)}>
+                {FILTERS.map(([id, label]) => <option key={id} value={id}>{label} ({counts.get(id)})</option>)}
+              </select>
+            </div>
+            <button disabled={counts.get(filter) === 0} onClick={() => onStart({ mode: 'mistakes', filter })}>Practise mistakes</button>
+          </>
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="drill-title">
+        <h3 id="drill-title">Drill</h3>
+        <div className="field">
+          <label htmlFor="drill-variation">Variation</label>
+          <select id="drill-variation" value={variation} onChange={(e) => setVariation(e.target.value as VariationId | 'all')}>
+            <option value="all">{settings.variations.length === graph.variations.length ? 'All' : 'All selected in the settings'}</option>
+            {graph.variations.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+          </select>
+        </div>
+        {drill.positionIds.length === 0 && <p data-testid="drill-empty">You have not practised this selection yet, and new positions are set to 0 in the settings.</p>}
+        <button disabled={drill.positionIds.length === 0} onClick={() => onStart({ mode: 'drill', variation })}>Start drill</button>
+      </section>
+
+      <p className="hint" data-testid="practised">{practised === 0 ? 'You have not practised any positions yet.' : `Practised so far: ${practised} of ${graph.decisionsById.size} positions.`}</p>
+    </main>
+  );
+}

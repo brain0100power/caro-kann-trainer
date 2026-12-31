@@ -1,5 +1,5 @@
 import type { Attempt } from './attempts';
-import { startExercise, type Exercise, type Outcome } from './exercise';
+import { hasEvidence, showAnswer, startExercise, type Exercise, type Outcome } from './exercise';
 
 export interface SessionItem {
   positionId: string;
@@ -8,10 +8,17 @@ export interface SessionItem {
 
 export interface Session {
   id: string;
+  mode: SessionMode;
   startedAt: number;
   queue: SessionItem[];
   index: number;
   exercise: Exercise;
+  /** Training time after which no further planned position is started. */
+  limitMs: number | null;
+  /** Time spent so far. Long pauses count only up to a limit. */
+  activeMs: number;
+  /** Planned positions dropped because the time was up or the user stopped. */
+  dropped: number;
   /** One entry per finished exercise, in order. */
   results: { item: SessionItem; outcome: Outcome }[];
 }
@@ -22,9 +29,16 @@ export interface SessionRecord {
   startedAt: number;
   finishedAt: number | null;
   planned: number;
+  /** Missing in sessions from before Milestone 3. */
+  mode?: SessionMode;
 }
 
-export function startSession(id: string, positionIds: readonly string[], now: number): Session | null {
+export type SessionMode = 'daily' | 'mistakes' | 'drill';
+
+/** Longer pauses are treated as breaks, not training. */
+export const MAX_STEP_MS = 120_000;
+
+export function startSession(id: string, positionIds: readonly string[], now: number, options: Pick<Session, 'mode' | 'limitMs'>): Session | null {
   const first = positionIds[0];
   if (first === undefined) return null;
   return {
@@ -33,6 +47,9 @@ export function startSession(id: string, positionIds: readonly string[], now: nu
     queue: positionIds.map((positionId) => ({ positionId, repeat: false })),
     index: 0,
     exercise: startExercise(first, now),
+    ...options,
+    activeMs: 0,
+    dropped: 0,
     results: [],
   };
 }
@@ -55,11 +72,33 @@ export function updateExercise(session: Session, exercise: Exercise, repeatMisse
 
 export const isFinished = (s: Session): boolean => s.index >= s.queue.length;
 
+/** Moves on. When the time is up, only repeats of missed positions are still shown. */
 export function nextExercise(session: Session, now: number): Session {
   if (!session.exercise.outcome) return session;
   const index = session.index + 1;
-  const item = session.queue[index];
-  return { ...session, index, exercise: item ? startExercise(item.positionId, now) : session.exercise };
+  const activeMs = session.activeMs + Math.min(MAX_STEP_MS, Math.max(0, now - session.exercise.startedAt));
+  const timeUp = session.limitMs !== null && activeMs >= session.limitMs;
+  const queue = timeUp ? session.queue.filter((q, i) => i < index || q.repeat) : session.queue;
+  const item = queue[index];
+  return {
+    ...session,
+    index,
+    queue,
+    activeMs,
+    dropped: session.dropped + session.queue.length - queue.length,
+    exercise: item ? startExercise(item.positionId, now) : session.exercise,
+  };
+}
+
+/**
+ * Ends the session early. An open exercise with a wrong move or help counts as
+ * failed; an untouched one is dropped.
+ */
+export function stopSession(open: Session): Session {
+  const session = hasEvidence(open.exercise) ? updateExercise(open, showAnswer(open.exercise), false) : open;
+  const index = session.results.length;
+  const dropped = session.queue.slice(index).filter((q) => !q.repeat).length;
+  return { ...session, index, queue: session.queue.slice(0, index), dropped: session.dropped + dropped };
 }
 
 export function toAttempt(session: Session, id: string, now: number, repertoireVersion: string): Attempt {
@@ -71,7 +110,8 @@ export function toAttempt(session: Session, id: string, now: number, repertoireV
     positionId: ex.positionId,
     at: now,
     outcome: ex.outcome,
-    hints: ex.hints,
+    // Learn mode shows the move, like the last hint.
+    hints: ex.lookedUp ? 3 : ex.hints,
     wrongMoves: ex.wrongMoves,
     answer: ex.answer?.san ?? null,
     durationMs: Math.max(0, now - ex.startedAt),

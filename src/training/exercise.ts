@@ -30,6 +30,8 @@ export interface Exercise {
   positionId: string;
   startedAt: number;
   hints: HintLevel;
+  /** The user opened Learn mode, where the answer is visible. */
+  lookedUp: boolean;
   wrongMoves: WrongMove[];
   /** Verdict on the latest move, for feedback. */
   last: { san: string; verdict: MoveVerdict } | null;
@@ -39,7 +41,7 @@ export interface Exercise {
 }
 
 export function startExercise(positionId: string, now: number): Exercise {
-  return { positionId, startedAt: now, hints: 0, wrongMoves: [], last: null, outcome: null, answer: null };
+  return { positionId, startedAt: now, hints: 0, lookedUp: false, wrongMoves: [], last: null, outcome: null, answer: null };
 }
 
 export function answerExercise(ex: Exercise, node: GraphNode, move: PlayedMove, retries: Retries): Exercise {
@@ -47,7 +49,7 @@ export function answerExercise(ex: Exercise, node: GraphNode, move: PlayedMove, 
   const verdict = judgeMove(node, move.san);
   const last = { san: move.san, verdict };
   if (verdict.kind === 'preferred' || verdict.kind === 'accepted') {
-    const outcome = ex.wrongMoves.length > 0 ? 'retried' : ex.hints > 0 ? 'hinted' : 'unaided';
+    const outcome = ex.wrongMoves.length > 0 ? 'retried' : ex.hints > 0 || ex.lookedUp ? 'hinted' : 'unaided';
     return { ...ex, last, outcome, answer: move };
   }
   const wrongMoves = [...ex.wrongMoves, { san: move.san, kind: verdict.kind }];
@@ -60,6 +62,9 @@ export function takeHint(ex: Exercise, max: HintLevel): Exercise {
   return { ...ex, hints: (ex.hints + 1) as HintLevel };
 }
 
+export const lookUp = (ex: Exercise): Exercise => (ex.outcome || ex.lookedUp ? ex : { ...ex, lookedUp: true });
+/** Leaving now must not hide what already happened. */
+export const hasEvidence = (ex: Exercise): boolean => !ex.outcome && (ex.wrongMoves.length > 0 || ex.hints > 0 || ex.lookedUp);
 export const showAnswer = (ex: Exercise): Exercise => (ex.outcome ? ex : { ...ex, outcome: 'failed' });
 export const skipExercise = (ex: Exercise): Exercise => (ex.outcome ? ex : { ...ex, outcome: 'skipped' });
 

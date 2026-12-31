@@ -8,7 +8,13 @@ export interface Store {
   readonly persistent: boolean;
   /** Unreadable records are left in place and reported, not deleted. */
   loadAttempts(): Promise<{ attempts: Attempt[]; damaged: number }>;
+  /** Also clears the pending attempt. */
   addAttempt(attempt: Attempt): Promise<void>;
+  /**
+   * Keeps the result of an exercise that was missed but is still open. If the
+   * page closes before it is finished, the next loadAttempts() adds it.
+   */
+  savePending(attempt: Attempt): Promise<void>;
   loadSessions(): Promise<SessionRecord[]>;
   saveSession(session: SessionRecord): Promise<void>;
   loadSettings(): Promise<Settings>;
@@ -19,10 +25,11 @@ interface Schema extends DBSchema {
   attempts: { key: string; value: Attempt; indexes: { 'by-position': string } };
   sessions: { key: string; value: SessionRecord };
   settings: { key: string; value: Settings };
+  pending: { key: string; value: Attempt };
 }
 
 export const DB_NAME = 'caro-kann-trainer';
-export const DB_VERSION = 1;
+export const DB_VERSION = 2;
 
 export async function openStore(name = DB_NAME): Promise<Store> {
   const db = await openDB<Schema>(name, DB_VERSION, {
@@ -33,6 +40,7 @@ export async function openStore(name = DB_NAME): Promise<Store> {
         database.createObjectStore('sessions', { keyPath: 'id' });
         database.createObjectStore('settings');
       }
+      if (oldVersion < 2) database.createObjectStore('pending');
     },
     // Let a newer version of the app in another tab upgrade the database.
     blocking: (_current, _blocked, event) => (event.target as IDBDatabase).close(),
@@ -40,12 +48,21 @@ export async function openStore(name = DB_NAME): Promise<Store> {
   return {
     persistent: true,
     async loadAttempts() {
+      const tx = db.transaction(['attempts', 'pending'], 'readwrite');
+      const pending: unknown = await tx.objectStore('pending').get('current');
+      if (isAttempt(pending)) await tx.objectStore('attempts').put(pending);
+      await tx.objectStore('pending').clear();
+      await tx.done;
       const all: unknown[] = await db.getAll('attempts');
       const attempts = all.filter(isAttempt);
       return { attempts, damaged: all.length - attempts.length };
     },
     async addAttempt(attempt) {
-      await db.add('attempts', attempt);
+      const tx = db.transaction(['attempts', 'pending'], 'readwrite');
+      await Promise.all([tx.objectStore('attempts').add(attempt), tx.objectStore('pending').clear(), tx.done]);
+    },
+    async savePending(attempt) {
+      await db.put('pending', attempt, 'current');
     },
     loadSessions: () => db.getAll('sessions'),
     async saveSession(session) {
@@ -69,6 +86,8 @@ export function memoryStore(): Store {
     persistent: false,
     loadAttempts: async () => ({ attempts: [...attempts], damaged: 0 }),
     addAttempt: async (a) => void attempts.push(a),
+    // Memory is lost together with the page, so there is nothing to recover.
+    savePending: async () => {},
     loadSessions: async () => [...sessions.values()],
     saveSession: async (s) => void sessions.set(s.id, s),
     loadSettings: async () => settings,

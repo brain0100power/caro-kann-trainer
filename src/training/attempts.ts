@@ -16,27 +16,14 @@ export interface Attempt {
   repertoireVersion: string;
 }
 
-export interface PositionHistory {
-  reviews: number;
-  unaided: number;
-  lastOutcome: Outcome;
-  lastAt: number;
-}
+const HOUR = 3_600_000;
 
-/** Summarizes first looks. Repeats and skips say nothing about recall, so they are left out. */
-export function summarizeHistory(attempts: readonly Attempt[]): Map<string, PositionHistory> {
-  const result = new Map<string, PositionHistory>();
-  for (const a of [...attempts].sort((x, y) => x.at - y.at)) {
-    if (a.repeat || a.outcome === 'skipped') continue;
-    const old = result.get(a.positionId);
-    result.set(a.positionId, {
-      reviews: (old?.reviews ?? 0) + 1,
-      unaided: (old?.unaided ?? 0) + (a.outcome === 'unaided' ? 1 : 0),
-      lastOutcome: a.outcome,
-      lastAt: a.at,
-    });
-  }
-  return result;
+/**
+ * Leaves out attempts dated in the future, which happen when the clock was
+ * wrong. They would otherwise hold back scheduling until that date.
+ */
+export function withoutFuture(attempts: readonly Attempt[], now: number): Attempt[] {
+  return attempts.filter((a) => a.at <= now + HOUR);
 }
 
 const OUTCOMES: readonly unknown[] = ['unaided', 'hinted', 'retried', 'failed', 'skipped'];

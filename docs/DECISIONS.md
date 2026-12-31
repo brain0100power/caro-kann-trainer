@@ -10,7 +10,10 @@
 7. **Append-only attempts.** Every finished exercise is stored as one record. Statistics and, later, scheduling are derived from these records, so the scheduler can be changed without losing history.
 8. **Outcome order.** Wrong move (`retried` or `failed`) outweighs hint (`hinted`), which outweighs `unaided`. Showing the answer is `failed`. A skip is neutral. A sound move outside the repertoire is a recall miss, but is stored as `outside`, not `mistake`.
 9. **Repeats at the end of a session** help short-term learning only. They are flagged and excluded from results.
-10. **Interim planning.** Until Milestone 3: missed positions first, then longest unseen, then new ones by depth. FSRS and prioritization replace this.
+10. **FSRS-6 instead of FSRS-7.** Both are in `ts-fsrs` 6. FSRS-7 schedules within the day and its intervals react strongly to the target (a first correct answer: 5 days at 90%, 38 days at 80%). FSRS-6 works in whole days, which fits one training session a day.
+11. **Memory is replayed, not stored.** All attempts are replayed at startup and after each answer. Rules can change without a migration.
+12. **Editorial move frequencies.** Until game data is available, four coarse levels estimate how often White plays a move. They are labelled as judgment in the app.
+13. **Learning rules** (ratings, priority, daily composition, metrics) are documented in `LEARNING.md`.
 
 ## Open
 

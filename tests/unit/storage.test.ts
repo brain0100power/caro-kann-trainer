@@ -40,6 +40,44 @@ describe('IndexedDB store', () => {
     expect((await (await openStore(db)).loadAttempts()).attempts).toEqual([attempt]);
   });
 
+  it('upgrades a version 1 database without losing anything', async () => {
+    const db = name();
+    const old = await openDB(db, 1, {
+      upgrade(d) {
+        d.createObjectStore('attempts', { keyPath: 'id' }).createIndex('by-position', 'positionId');
+        d.createObjectStore('sessions', { keyPath: 'id' });
+        d.createObjectStore('settings');
+      },
+    });
+    const session = { id: 's', startedAt: 1, finishedAt: 9, planned: 3 };
+    await old.put('attempts', attempt);
+    await old.put('sessions', session);
+    await old.put('settings', { ...DEFAULT_SETTINGS, theme: 'dark' }, 'current');
+    old.close();
+    const store = await openStore(db);
+    expect(await store.loadAttempts()).toEqual({ attempts: [attempt], damaged: 0 });
+    expect(await store.loadSessions()).toEqual([session]);
+    expect((await store.loadSettings()).theme).toBe('dark');
+    await store.savePending({ ...attempt, id: '2' });
+    expect((await store.loadAttempts()).attempts).toHaveLength(2);
+  });
+
+  it('adds a pending miss when the page was closed, but only once', async () => {
+    const db = name();
+    const missed = { ...attempt, id: 's-0', outcome: 'failed' as const };
+    await (await openStore(db)).savePending(missed);
+    const store = await openStore(db);
+    expect((await store.loadAttempts()).attempts).toEqual([missed]);
+    expect((await store.loadAttempts()).attempts).toEqual([missed]);
+  });
+
+  it('forgets the pending miss when the exercise is finished', async () => {
+    const store = await openStore(name());
+    await store.savePending({ ...attempt, id: 's-0', outcome: 'failed' });
+    await store.addAttempt(attempt);
+    expect((await store.loadAttempts()).attempts).toEqual([attempt]);
+  });
+
   it('never overwrites an attempt', async () => {
     const store = await openStore(name());
     await store.addAttempt(attempt);
@@ -63,10 +101,19 @@ describe('IndexedDB store', () => {
 describe('normalizeSettings', () => {
   it.each([undefined, null, 'x', 3, []])('falls back to defaults for %s', (v) => expect(normalizeSettings(v)).toEqual(DEFAULT_SETTINGS));
 
-  it('limits numbers and keeps new positions within the session', () => {
-    expect(normalizeSettings({ exercises: 999, newPositions: -4 })).toMatchObject({ exercises: 50, newPositions: 0 });
-    expect(normalizeSettings({ exercises: 6, newPositions: 20 })).toMatchObject({ exercises: 6, newPositions: 6 });
+  it('limits numbers', () => {
+    expect(normalizeSettings({ exercises: 999, newPositions: -4, sessionMinutes: 1, retention: 100 })).toMatchObject({ exercises: 50, newPositions: 0, sessionMinutes: 5, retention: 95 });
     expect(normalizeSettings({ exercises: NaN })).toMatchObject({ exercises: DEFAULT_SETTINGS.exercises });
+  });
+
+  it('keeps settings saved before Milestone 3 and adds the new ones', () => {
+    const old = { exercises: 20, newPositions: 8, variations: ['panov'], retries: 'none', repeatMissed: false, maxHint: 1, orientation: 'white', theme: 'dark' };
+    expect(normalizeSettings(old)).toEqual({ ...DEFAULT_SETTINGS, ...old });
+  });
+
+  it('accepts a part with weight 0, but not all of them', () => {
+    expect(normalizeSettings({ shares: { reviews: 0, fresh: 5 } }).shares).toEqual({ reviews: 0, fresh: 5, mistakes: DEFAULT_SETTINGS.shares.mistakes });
+    expect(normalizeSettings({ shares: { reviews: 0, fresh: 0, mistakes: 0 } }).shares).toEqual(DEFAULT_SETTINGS.shares);
   });
 
   it('drops unknown variations and never leaves none', () => {

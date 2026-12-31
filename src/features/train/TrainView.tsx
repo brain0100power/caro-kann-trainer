@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 import { START_FEN, formatLine, playMove, type PlayedMove } from '../../chess/position';
 import { Board } from '../../components/Board';
 import { Explanation } from '../../components/Explanation';
+import { plural } from '../../components/format';
+import type { PlanInput, SessionRequest } from '../../learning/plan';
 import type { GraphNode, RepertoireGraph } from '../../repertoire/types';
 import type { Settings } from '../../settings/settings';
-import { summarizeHistory, type Attempt } from '../../training/attempts';
+import type { Attempt } from '../../training/attempts';
 import { answerExercise, namesAnswer, showAnswer, skipExercise, takeHint, type Exercise } from '../../training/exercise';
-import { planSession } from '../../training/plan';
-import { isFinished, nextExercise, sessionSummary, startSession, toAttempt, updateExercise, type Session, type SessionRecord } from '../../training/session';
+import { isFinished, nextExercise, sessionSummary, toAttempt, updateExercise, type Session } from '../../training/session';
+import { StartScreen } from './StartScreen';
 
 /** Everything non-deterministic the trainer needs. */
 export interface Environment {
@@ -20,54 +22,27 @@ interface Props {
   graph: RepertoireGraph;
   settings: Settings;
   attempts: readonly Attempt[];
+  planInput: PlanInput;
   session: Session | null;
   env: Environment;
   onSession: (session: Session | null) => void;
   onAttempt: (attempt: Attempt) => void;
-  onSaveSession: (record: SessionRecord) => void;
+  onStart: (request: SessionRequest) => void;
+  onFinish: (session: Session) => void;
+  onStop: () => void;
   onStudy: (positionId: string) => void;
 }
 
 export function TrainView(props: Props) {
-  const { graph, settings, attempts, session, env, onSession, onSaveSession } = props;
-
-  const start = () => {
-    const plan = planSession(graph.decisionsById.values(), attempts, settings, env.random);
-    const next = startSession(env.newId(), plan.positionIds, env.now());
-    if (next) onSaveSession({ id: next.id, startedAt: next.startedAt, finishedAt: null, planned: plan.positionIds.length });
-    onSession(next);
-  };
-
-  if (!session) return <StartScreen {...props} onStart={start} />;
-  if (isFinished(session)) return <Summary {...props} session={session} onStart={start} />;
+  const { session } = props;
+  if (!session) return <StartScreen input={props.planInput} onStart={props.onStart} />;
+  if (isFinished(session)) return <Summary {...props} session={session} />;
   return <Drill key={session.index} {...props} session={session} />;
-}
-
-function StartScreen({ graph, settings, attempts, onStart }: Props & { onStart: () => void }) {
-  // The counts do not depend on the random order.
-  const plan = planSession(graph.decisionsById.values(), attempts, settings, () => 0);
-  const practised = [...summarizeHistory(attempts).keys()].filter((id) => graph.decisionsById.has(id)).length;
-  const total = plan.reviewCount + plan.newCount;
-  return (
-    <main className="page">
-      <h2>Train</h2>
-      <p>You get a position from the repertoire and play Black's move from memory.</p>
-      {total > 0 ? (
-        <>
-          <p data-testid="plan">Next session: {total} {total === 1 ? 'exercise' : 'exercises'} ({plan.reviewCount} to review, {plan.newCount} new).</p>
-          <button className="primary" onClick={onStart}>Start training</button>
-        </>
-      ) : (
-        <p data-testid="plan">Nothing to train: you have not practised any of the selected variations, and new positions are set to 0. Change either one in the settings.</p>
-      )}
-      <p className="hint" data-testid="practised">{practised === 0 ? 'You have not practised any positions yet.' : `Practised so far: ${practised} of ${graph.decisionsById.size} positions.`}</p>
-    </main>
-  );
 }
 
 const PIECES: Record<string, string> = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', O: 'king' };
 
-function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, onSaveSession }: Props & { session: Session }) {
+function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, onFinish, onStop }: Props & { session: Session }) {
   const [flipped, setFlipped] = useState(false);
   const [typed, setTyped] = useState('');
   const [typedError, setTypedError] = useState(false);
@@ -96,9 +71,7 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
   };
   const proceed = () => {
     const next = nextExercise(session, env.now());
-    if (isFinished(next)) {
-      onSaveSession({ id: next.id, startedAt: next.startedAt, finishedAt: env.now(), planned: next.queue.filter((q) => !q.repeat).length });
-    }
+    if (isFinished(next)) onFinish(next);
     onSession(next);
   };
 
@@ -117,6 +90,7 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
         </div>
         <div className="controls">
           <button onClick={() => setFlipped(!flipped)}>Flip board</button>
+          <button onClick={onStop}>End session</button>
         </div>
       </section>
 
@@ -130,6 +104,8 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
         </div>
         <h2 ref={heading} tabIndex={-1}>{ex.outcome ? 'Result' : 'Black to move'}</h2>
         <p data-testid="line">{formatLine(node.line)}</p>
+
+        {ex.lookedUp && !ex.outcome && <p className="note">You opened Learn mode during this exercise, so it counts as answered with help.</p>}
 
         <div role="status" data-testid="feedback">
           <Feedback exercise={ex} node={node} />
@@ -194,7 +170,7 @@ function Feedback({ exercise: ex, node }: { exercise: Exercise; node: GraphNode 
 
   const verdict = ex.last?.verdict;
   if (ex.answer && verdict) {
-    const how = ex.outcome === 'unaided' ? 'Correct.' : ex.outcome === 'hinted' ? 'Correct with a hint.' : 'Correct, but not on the first try.';
+    const how = ex.outcome === 'unaided' ? 'Correct.' : ex.outcome === 'hinted' ? 'Correct with help.' : 'Correct, but not on the first try.';
     return (
       <p className={ex.outcome === 'unaided' ? 'note good' : 'note'}>
         <strong>{ex.answer.san}</strong>: {how}
@@ -231,11 +207,11 @@ function Hints({ exercise, node }: { exercise: Exercise; node: GraphNode }) {
   );
 }
 
-function Summary({ graph, session, onStart, onSession, onStudy }: Props & { session: Session; onStart: () => void }) {
+function Summary({ graph, session, onSession, onStudy }: Props & { session: Session }) {
   const { total, counts, missed } = sessionSummary(session);
   const rows = [
-    ['From memory', counts.unaided],
-    ['With a hint', counts.hinted],
+    ['Unaided', counts.unaided],
+    ['With help', counts.hinted],
     ['After a wrong move', counts.retried],
     ['Not solved', counts.failed],
     ['Skipped', counts.skipped],
@@ -243,7 +219,8 @@ function Summary({ graph, session, onStart, onSession, onStudy }: Props & { sess
   return (
     <main className="page">
       <h2>Session finished</h2>
-      <p data-testid="result">{counts.unaided} of {total} recalled from memory.</p>
+      <p data-testid="result">{total === 0 ? 'No exercise was finished.' : `${counts.unaided} of ${total} answered unaided.`}</p>
+      {session.dropped > 0 && <p data-testid="dropped">{plural(session.dropped, 'planned position was', 'planned positions were')} left out. They will come up again.</p>}
       <dl className="counts">
         {rows.map(([label, n]) => <div key={label}><dt>{label}</dt><dd>{n}</dd></div>)}
       </dl>
@@ -260,8 +237,7 @@ function Summary({ graph, session, onStart, onSession, onStudy }: Props & { sess
         </>
       )}
       <div className="controls start">
-        <button className="primary" onClick={onStart}>Train again</button>
-        <button onClick={() => onSession(null)}>Done</button>
+        <button className="primary" onClick={() => onSession(null)}>Done</button>
       </div>
     </main>
   );

@@ -2,10 +2,16 @@ import type { VariationId } from '../repertoire/types';
 import type { HintLevel, Retries } from '../training/exercise';
 
 export interface Settings {
-  /** Exercises per session, not counting repeats. */
-  exercises: number;
-  /** Upper limit of new positions per session. */
+  /** Length of the daily training. */
+  sessionMinutes: number;
+  /** Relative weights of the parts of the daily training. 0 switches a part off. */
+  shares: { reviews: number; fresh: number; mistakes: number };
+  /** Upper limit of new positions: per day in daily training, per session in drills. */
   newPositions: number;
+  /** Estimated recall in percent at which a position is due again. */
+  retention: number;
+  /** Exercises per drill or mistake session, not counting repeats. */
+  exercises: number;
   variations: VariationId[];
   retries: Retries;
   repeatMissed: boolean;
@@ -15,11 +21,14 @@ export interface Settings {
 }
 
 export const ALL_VARIATIONS: readonly VariationId[] = ['sidelines', 'advance', 'classical', 'exchange', 'panov', 'fantasy', 'two-knights'];
-export const LIMITS = { exercises: [5, 50], newPositions: [0, 30] } as const;
+export const LIMITS = { sessionMinutes: [5, 60], shares: [0, 100], newPositions: [0, 30], retention: [80, 95], exercises: [5, 50] } as const;
 
 export const DEFAULT_SETTINGS: Settings = {
+  sessionMinutes: 20,
+  shares: { reviews: 40, fresh: 25, mistakes: 10 },
+  newPositions: 12,
+  retention: 90,
   exercises: 15,
-  newPositions: 8,
   variations: [...ALL_VARIATIONS],
   retries: 'once',
   repeatMissed: true,
@@ -36,11 +45,20 @@ export function normalizeSettings(value: unknown): Settings {
     typeof v === 'number' && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
   const oneOf = <T>(v: unknown, options: readonly T[], fallback: T): T => (options.includes(v as T) ? (v as T) : fallback);
 
-  const exercises = int(raw.exercises, LIMITS.exercises, d.exercises);
+  const rawShares = (typeof raw.shares === 'object' && raw.shares !== null ? raw.shares : {}) as Record<string, unknown>;
+  const shares = {
+    reviews: int(rawShares.reviews, LIMITS.shares, d.shares.reviews),
+    fresh: int(rawShares.fresh, LIMITS.shares, d.shares.fresh),
+    mistakes: int(rawShares.mistakes, LIMITS.shares, d.shares.mistakes),
+  };
   const chosen = Array.isArray(raw.variations) ? ALL_VARIATIONS.filter((v) => (raw.variations as unknown[]).includes(v)) : [];
   return {
-    exercises,
-    newPositions: Math.min(exercises, int(raw.newPositions, LIMITS.newPositions, d.newPositions)),
+    sessionMinutes: int(raw.sessionMinutes, LIMITS.sessionMinutes, d.sessionMinutes),
+    // Without any part there would be nothing to train.
+    shares: shares.reviews + shares.fresh + shares.mistakes > 0 ? shares : { ...d.shares },
+    newPositions: int(raw.newPositions, LIMITS.newPositions, d.newPositions),
+    retention: int(raw.retention, LIMITS.retention, d.retention),
+    exercises: int(raw.exercises, LIMITS.exercises, d.exercises),
     variations: chosen.length > 0 ? chosen : [...ALL_VARIATIONS],
     retries: oneOf(raw.retries, ['none', 'once', 'unlimited'], d.retries),
     repeatMissed: typeof raw.repeatMissed === 'boolean' ? raw.repeatMissed : d.repeatMissed,

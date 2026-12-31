@@ -2,11 +2,11 @@
 
 A web app for learning the Caro-Kann Defense as Black. It runs entirely in the browser.
 
-Current state: Train mode (drills with hints and saved progress) and Learn mode (explore the repertoire). Adaptive scheduling follows; see `docs/ROADMAP.md`.
+Current state: daily training with spaced repetition, mistake sessions, drills, Learn mode (explore the repertoire) and a progress page. How it decides what to train: `docs/LEARNING.md`. What follows: `docs/ROADMAP.md`.
 
 ```
 npm install
 npm run dev
 ```
 
-Requires Node.js 22.12 or later. Other commands are listed in `CLAUDE.md`.
+Requires Node.js 24 or later. Other commands are listed in `CLAUDE.md`.

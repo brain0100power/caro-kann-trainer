@@ -2,22 +2,16 @@ import { describe, expect, it } from 'vitest';
 import { playMove } from '../../src/chess/position';
 import { buildGraph } from '../../src/repertoire/graph';
 import { repertoireSpec } from '../../src/repertoire/index';
-import { ALL_VARIATIONS } from '../../src/settings/settings';
-import { summarizeHistory, type Attempt } from '../../src/training/attempts';
-import { answerExercise, namesAnswer, showAnswer, skipExercise, startExercise, takeHint, type Exercise, type Outcome, type Retries } from '../../src/training/exercise';
-import { interleave, planSession } from '../../src/training/plan';
-import { isFinished, nextExercise, sessionSummary, startSession, toAttempt, updateExercise, type Session } from '../../src/training/session';
-import { seeded } from '../helpers';
+import { withoutFuture } from '../../src/training/attempts';
+import { answerExercise, lookUp, namesAnswer, showAnswer, skipExercise, startExercise, takeHint, type Exercise, type Outcome, type Retries } from '../../src/training/exercise';
+import { MAX_STEP_MS, isFinished, nextExercise, sessionSummary, startSession, stopSession, toAttempt, updateExercise, type Session } from '../../src/training/session';
+import { at, attempt } from '../helpers';
 
 const graph = buildGraph(repertoireSpec);
 const decisions = [...graph.decisionsById.values()];
 const tal = graph.decisionsById.get('adv-tal')!; // play h5, mistake e6
 const root = graph.decisionsById.get('adv-root')!; // play Bf5, also c5, outside e6
 const answer = (ex: Exercise, node: typeof tal, san: string, retries: Retries = 'once') => answerExercise(ex, node, playMove(node.fen, san)!, retries);
-
-const attempt = (positionId: string, at: number, outcome: Outcome, extra: Partial<Attempt> = {}): Attempt => ({
-  id: `${positionId}-${at}`, sessionId: 's', positionId, at, outcome, hints: 0, wrongMoves: [], answer: null, durationMs: 1, repeat: false, repertoireVersion: '1', ...extra,
-});
 
 describe('exercise', () => {
   const fresh = startExercise('adv-tal', 0);
@@ -87,9 +81,10 @@ describe('answer disclosure', () => {
 
 describe('session', () => {
   const finish = (s: Session, outcome: Outcome, repeatMissed = true) => updateExercise(s, { ...s.exercise, outcome }, repeatMissed);
-  const session = startSession('s', ['adv-tal', 'adv-root'], 1000)!;
+  const untimed = { mode: 'drill', limitMs: null } as const;
+  const session = startSession('s', ['adv-tal', 'adv-root'], 1000, untimed)!;
 
-  it('does not start without exercises', () => expect(startSession('s', [], 0)).toBeNull());
+  it('does not start without exercises', () => expect(startSession('s', [], 0, untimed)).toBeNull());
 
   it('repeats a missed position once and leaves repeats out of the result', () => {
     let s = nextExercise(finish(session, 'failed'), 2000);
@@ -113,6 +108,48 @@ describe('session', () => {
     expect(nextExercise(session, 0)).toBe(session);
   });
 
+  it('stops planned positions when the time is up, but keeps repeats', () => {
+    const timed = startSession('s', ['adv-tal', 'adv-root', 'sid-e4'], 0, { mode: 'daily', limitMs: 60_000 })!;
+    expect(nextExercise(finish(timed, 'unaided'), 59_000).queue).toHaveLength(3);
+    const late = nextExercise(finish(timed, 'failed'), 60_000);
+    expect(late.queue.map((q) => q.positionId)).toEqual(['adv-tal', 'adv-tal']);
+    expect(late.dropped).toBe(2);
+    expect(isFinished(nextExercise(finish(late, 'unaided'), 61_000))).toBe(true);
+  });
+
+  it('counts a long pause as a break and ignores a clock that runs backwards', () => {
+    expect(nextExercise(finish(session, 'unaided'), 1000 + 3_600_000).activeMs).toBe(MAX_STEP_MS);
+    expect(nextExercise(finish(session, 'unaided'), 0).activeMs).toBe(0);
+  });
+
+  it('can be stopped before or after answering', () => {
+    const before = stopSession(session);
+    expect(isFinished(before)).toBe(true);
+    expect(before).toMatchObject({ dropped: 2, results: [] });
+    const after = stopSession(finish(session, 'failed'));
+    expect(isFinished(after)).toBe(true);
+    expect(after.dropped).toBe(1);
+    expect(sessionSummary(after).total).toBe(1);
+  });
+
+  it.each([
+    ['a wrong move', (ex: Exercise) => answer(ex, tal, 'e6')],
+    ['a hint', (ex: Exercise) => takeHint(ex, 3)],
+    ['Learn mode', lookUp],
+  ])('records a failure when it is stopped after %s', (_, act) => {
+    const stopped = stopSession({ ...session, exercise: act(session.exercise) });
+    expect(stopped.results).toEqual([{ item: { positionId: 'adv-tal', repeat: false }, outcome: 'failed' }]);
+    expect(isFinished(stopped)).toBe(true);
+    expect(stopped.queue).toHaveLength(1);
+    expect(stopped.dropped).toBe(1);
+  });
+
+  it('counts an answer after opening Learn mode as helped', () => {
+    const ex = answer(lookUp(startExercise('adv-tal', 0)), tal, 'h5');
+    expect(ex.outcome).toBe('hinted');
+    expect(toAttempt(updateExercise(session, ex, true), 'a', 0, '1').hints).toBe(3);
+  });
+
   it('creates an attempt with the first failure and the elapsed time', () => {
     const ex = answer(answer(startExercise('adv-tal', 1000), tal, 'e6'), tal, 'h5');
     const s = updateExercise(session, ex, true);
@@ -121,52 +158,8 @@ describe('session', () => {
   });
 });
 
-describe('history', () => {
-  it('ignores repeats and skips and does not depend on record order', () => {
-    const h = summarizeHistory([
-      attempt('a', 3, 'unaided', { repeat: true }),
-      attempt('a', 2, 'failed'),
-      attempt('a', 1, 'unaided'),
-      attempt('b', 1, 'skipped'),
-    ]);
-    expect(h.get('a')).toEqual({ reviews: 2, unaided: 1, lastOutcome: 'failed', lastAt: 2 });
-    expect(h.has('b')).toBe(false);
-  });
-});
-
-describe('planning', () => {
-  const options = { exercises: 10, newPositions: 4, variations: ALL_VARIATIONS };
-
-  it('starts new users with the earliest positions, up to the limit', () => {
-    const plan = planSession(decisions, [], options, seeded(1));
-    expect(plan).toMatchObject({ newCount: 4, reviewCount: 0 });
-    const longest = Math.max(...plan.positionIds.map((id) => graph.decisionsById.get(id)!.line.length));
-    const lengths = decisions.map((n) => n.line.length).sort((a, b) => a - b);
-    expect(longest).toBe(lengths[3]);
-  });
-
-  it('prefers missed positions, then the longest unseen, and has no duplicates', () => {
-    const ids = decisions.slice(0, 20).map((n) => n.decision!.id);
-    const history = ids.map((id, i) => attempt(id, 100 + i, i >= 18 ? 'failed' : 'unaided'));
-    const plan = planSession(decisions, history, { ...options, exercises: 6, newPositions: 1 }, seeded(2));
-    expect(plan).toMatchObject({ newCount: 1, reviewCount: 5 });
-    expect(new Set(plan.positionIds).size).toBe(6);
-    expect(plan.positionIds).toEqual(expect.arrayContaining([ids[18], ids[19], ids[0], ids[1], ids[2]]));
-  });
-
-  it('respects the variation filter and is reproducible', () => {
-    const only = { exercises: 30, newPositions: 30, variations: ['panov'] as const };
-    const plan = planSession(decisions, [], only, seeded(3));
-    expect(plan.positionIds.every((id) => graph.decisionsById.get(id)!.variation === 'panov')).toBe(true);
-    expect(planSession(decisions, [], only, seeded(3))).toEqual(plan);
-  });
-
-  it('mixes variations whenever that is possible', () => {
-    const pick = ['advance', 'classical', 'panov'].flatMap((v) => decisions.filter((n) => n.variation === v).slice(0, 5));
-    for (let seed = 0; seed < 50; seed++) {
-      const order = interleave(pick, seeded(seed));
-      expect(new Set(order).size).toBe(15);
-      order.slice(1).forEach((n, i) => expect(n.variation).not.toBe(order[i]!.variation));
-    }
-  });
+it('sets attempts dated in the future aside', () => {
+  const now = at(10);
+  const list = [attempt('p', at(1), 'failed'), attempt('p', now + 60_000, 'failed'), attempt('p', at(11), 'unaided')];
+  expect(withoutFuture(list, now)).toEqual(list.slice(0, 2));
 });

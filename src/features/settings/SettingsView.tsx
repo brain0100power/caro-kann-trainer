@@ -11,15 +11,33 @@ interface Props {
 export function SettingsView({ settings: s, variations, onChange }: Props) {
   const set = (patch: Partial<Settings>) => onChange(normalizeSettings({ ...s, ...patch }));
 
+  // At least one part has to stay switched on.
+  const weightLimits = (part: keyof Settings['shares']): readonly [number, number] => {
+    const { reviews, fresh, mistakes } = s.shares;
+    return [reviews + fresh + mistakes === s.shares[part] ? 1 : LIMITS.shares[0], LIMITS.shares[1]];
+  };
+
   return (
     <main className="page">
       <h2>Settings</h2>
       <p className="hint">Changes are saved immediately.</p>
 
       <fieldset>
-        <legend>Session</legend>
-        <NumberField label="Exercises per session" value={s.exercises} limits={LIMITS.exercises} onCommit={(exercises) => set({ exercises })} />
-        <NumberField label="New positions per session, at most" value={s.newPositions} limits={[LIMITS.newPositions[0], Math.min(LIMITS.newPositions[1], s.exercises)]} onCommit={(newPositions) => set({ newPositions })} />
+        <legend>Daily training</legend>
+        <NumberField label="Minutes" value={s.sessionMinutes} limits={LIMITS.sessionMinutes} onCommit={(sessionMinutes) => set({ sessionMinutes })} />
+        <p className="hint">Weights for the parts of the training. Only their ratio matters, and 0 switches a part off. If one part has too few positions, the others fill the time.</p>
+        <NumberField label="Weight of due reviews" value={s.shares.reviews} limits={weightLimits('reviews')} onCommit={(reviews) => set({ shares: { ...s.shares, reviews } })} />
+        <NumberField label="Weight of new positions" value={s.shares.fresh} limits={weightLimits('fresh')} onCommit={(fresh) => set({ shares: { ...s.shares, fresh } })} />
+        <NumberField label="Weight of earlier mistakes" value={s.shares.mistakes} limits={weightLimits('mistakes')} onCommit={(mistakes) => set({ shares: { ...s.shares, mistakes } })} />
+      </fieldset>
+
+      <fieldset>
+        <legend>Learning</legend>
+        <NumberField label="Review when estimated recall falls to, in percent" value={s.retention} limits={LIMITS.retention} onCommit={(retention) => set({ retention })} />
+        <p className="hint">Higher values mean more frequent reviews.</p>
+        <NumberField label="New positions, at most" value={s.newPositions} limits={LIMITS.newPositions} onCommit={(newPositions) => set({ newPositions })} />
+        <p className="hint">Per day in daily training, per session in drills.</p>
+        <NumberField label="Exercises per drill or mistake session" value={s.exercises} limits={LIMITS.exercises} onCommit={(exercises) => set({ exercises })} />
         <label className="check">
           <input type="checkbox" checked={s.repeatMissed} onChange={(e) => set({ repeatMissed: e.target.checked })} />
           Repeat missed positions at the end of the session
