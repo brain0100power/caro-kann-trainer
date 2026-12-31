@@ -1,0 +1,42 @@
+# Caro-Kann Trainer
+
+Adaptive web trainer for the Caro-Kann as Black. Goal: practical learning per minute, not the number of memorized lines.
+Start with `docs/STATUS.md`; milestones are in `docs/ROADMAP.md`, reasons in `docs/DECISIONS.md`.
+
+## Architecture
+
+Static client-side app: React, strict TypeScript, Vite. No backend, accounts, tracking or runtime LLM.
+
+- `src/chess/`: position identity and move helpers around chess.js
+- `src/repertoire/`: authored data (`data/*.ts`), graph builder with validation, move judgment
+- `src/components/`, `src/features/<mode>/`: UI only
+- `scripts/`: repertoire verification and Stockfish evaluation
+
+Domain logic does not import React. Pass clocks, randomness and network access in as arguments.
+
+## Commands
+
+- `npm run dev`
+- `npm run typecheck`, `npm run lint`, `npm test`, `npm run test:e2e` (builds first): independent, run them in parallel
+- `npm run verify:repertoire`: fast structural check
+- `npm run evaluate:repertoire`: Stockfish check of new or changed positions; required after changing accepted moves or mistakes
+
+TypeScript stays on 6.0.x until typescript-eslint supports 7.
+
+## Invariants
+
+- Position ids are permanent: learning data will refer to them. Never rename or reuse one.
+- Never type FENs by hand in repertoire data. Author SAN lines; the graph derives positions.
+- Position identity is the first four FEN fields, with en passant only when capture is legal.
+- One preferred move per Black position. `also` counts as correct; `outside` is sound but not in the repertoire; `mistakes` must be clearly worse according to the engine.
+- Never call a move bad merely because it is outside the repertoire.
+- Never invent statistics, evaluations or sources.
+- A failed first attempt, a hint or a revealed answer never counts as unaided recall.
+
+## Working rules
+
+- The user is fine with the main session running on Opus. Subagents stay on Sonnet or Haiku. No paid extra usage unless the user agrees.
+- At most two subagents at once, normally one specialist review per milestone, with a narrow scope.
+- `chess-expert` for chess content, `training-qa` for learning logic and persistence, `utility-worker` for mechanical work only. They report; the main session makes the changes.
+- Do not commit or push unless the user asks. Never force-push.
+- Never disable a failing test. Update `docs/STATUS.md` after meaningful changes.

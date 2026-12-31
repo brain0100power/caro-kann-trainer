@@ -1,0 +1,21 @@
+# Roadmap
+
+A milestone is complete when type checking, linting, unit tests, end-to-end tests and the build pass and its specialist review (if any) is resolved.
+
+1. **Foundation**: board, repertoire graph, verification, Learn mode. Chess-expert review.
+2. **Functional training**: Drill mode, hints, answer classification, sessions, IndexedDB history, first settings including theme.
+   - Accept when a session can be completed, survives a reload, and hints or retries never count as unaided recall.
+3. **Adaptive learning**: FSRS (`ts-fsrs`), prioritization, Mistake mode, daily training, dashboard. Training-QA review.
+   - Accept when scheduling and prioritization are tested with a fixed clock and seeded randomness.
+4. **Opponent simulation**: Lichess statistics, cache, weighted moves, filters, offline fallback, Simulation mode.
+   - Accept when training works without network access and curated weights are never shown as empirical data.
+5. **Games and middlegames**: PGN import, chess.com import by username, Lichess import by username, deviations, exercises, Stockfish in a worker, Middlegame mode. Training-QA review of the import.
+   - Accept when chess.com games can be imported by username or, if that is unavailable, from an exported PGN file; importing twice creates no duplicates; each exercise links to its original game; variants and games without the user as Black are skipped.
+6. **Release**: coverage, final reviews, accessibility, performance, backup and restore, GitHub Pages deployment.
+
+## Known dependencies
+
+- **Lichess Opening Explorer requires authentication.** Checked on 2026-12-31: `explorer.lichess.org` and `explorer.lichess.ovh` answer 401 without a token. Milestone 4 needs a design for this (see DECISIONS).
+- **chess.com Published Data API** (public games, no login): `/pub/player/{username}/games/archives` lists months, `/games/{YYYY}/{MM}` returns games with PGN, URL, time class and rules. Send requests one after another, expect 429, and reuse finished months from the cache. A command-line request on 2026-12-31 got a Cloudflare challenge (403), so **check first that a browser app may call it (CORS)**. Do not work around the challenge; fall back to PGN files.
+- **Stockfish is GPL-3.0.** The owner uses the app personally and does not want to choose a project license. Keep the Stockfish license text next to its files when they are added in Milestone 5.
+- **GitHub Pages** has to be enabled by the owner: Settings > Pages > Source: GitHub Actions.
