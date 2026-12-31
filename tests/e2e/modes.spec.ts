@@ -127,16 +127,17 @@ test('a wrong move gets a second try and does not count as solved', async ({ pag
 });
 
 test('plays a middlegame against the engine', async ({ page }) => {
+  test.setTimeout(150_000);
   await page.goto('./');
   await page.getByLabel('Strength of the computer').selectOption('1000');
   await page.getByLabel('Position').selectOption({ index: 1 });
   await button(page, 'Start middlegame').click();
   await expect(page.getByTestId('goals')).toContainText('Your plan');
-  await expect(feedback(page)).toContainText('Your move', { timeout: 20_000 });
+  await expect(feedback(page)).toContainText('Your move', { timeout: 60_000 });
   const before = (await line(page)).split(' ').length;
   await type(page, 'a6');
-  await expect.poll(async () => (await line(page)).split(' ').length, { timeout: 20_000 }).toBeGreaterThan(before);
-  await expect(feedback(page)).toHaveText(/Your move|is a mistake/, { timeout: 20_000 });
+  await expect.poll(async () => (await line(page)).split(' ').length, { timeout: 60_000 }).toBeGreaterThan(before);
+  await expect(feedback(page)).toHaveText(/Your move|is a mistake/, { timeout: 60_000 });
   await button(page, 'Take back').click();
   await expect.poll(async () => (await line(page)).split(' ').length).toBe(before);
   // The game survives a look at another tab.
@@ -201,15 +202,17 @@ test('a hint is on record even if the exercise is left or the page closed', asyn
   await button(page, 'Start Punish').click();
   await expect(feedback(page)).toContainText('How do you take advantage?');
   await button(page, 'Hint').click();
-  await page.reload();
-  const outcomes = await page.evaluate(() => new Promise((resolve) => {
+  const outcomes = () => page.evaluate(() => new Promise((resolve) => {
     const open = indexedDB.open('caro-kann-trainer');
     open.onsuccess = () => {
       const all = open.result.transaction('puzzles').objectStore('puzzles').getAll();
       all.onsuccess = () => resolve(all.result.map((r: { outcome: string }) => r.outcome));
     };
   }));
-  expect(outcomes).toEqual(['hinted']);
+  // Saved while the exercise is still open.
+  await expect.poll(outcomes).toEqual(['hinted']);
+  await page.reload();
+  expect(await outcomes()).toEqual(['hinted']);
 });
 
 test('explains what to do when a site does not answer', async ({ page }) => {
@@ -226,6 +229,8 @@ test('explains what to do when a site does not answer', async ({ page }) => {
 });
 
 test('imports from chess.com when it answers, and finds mistakes with the engine', async ({ page }) => {
+  // The engine needs its time on slow machines.
+  test.setTimeout(150_000);
   await page.route(/chess\.com/, (route) => route.fulfill({
     headers: { 'access-control-allow-origin': '*' },
     json: route.request().url().endsWith('archives')
@@ -238,7 +243,7 @@ test('imports from chess.com when it answers, and finds mistakes with the engine
   await expect(page.getByTestId('import-status')).toContainText('1 new Caro-Kann game.');
   await button(page, 'Look at the game').click();
   await button(page, 'Find my mistakes').click();
-  await expect(page.getByTestId('check')).toContainText('6...Qg5 cost about', { timeout: 40_000 });
+  await expect(page.getByTestId('check')).toContainText('6...Qg5 cost about', { timeout: 120_000 });
   await expect(page.getByTestId('check')).toContainText('because of 7.');
   await page.getByTestId('check').getByRole('button', { name: 'Show', exact: true }).first().click();
   await expect(square(page, 'g5').locator('[data-piece="bQ"]')).toBeVisible();

@@ -1,4 +1,4 @@
-import { START_FEN, playMove, positionKey, sideToMove } from '../chess/position';
+import { type PlayedMove, START_FEN, playMove, positionKey, sideToMove } from '../chess/position';
 import { describeEngineMove, type EngineMoves } from './engine';
 import type { GraphNode, PositionSpec, RepertoireGraph, RepertoireSpec, VariationId } from './types';
 
@@ -22,16 +22,29 @@ export function buildGraph(spec: RepertoireSpec, engine: Readonly<Record<string,
   const rootKey = positionKey(START_FEN);
   nodes.set(rootKey, { key: rootKey, fen: START_FEN, line: [], variation: 'sidelines', edges: [] });
 
+  // Most lines share their first moves. Replaying each of them once makes the app start much faster.
+  const replayed = new Map<string, { played: PlayedMove; key: string } | null>();
+  const replay = (fen: string, san: string) => {
+    const id = `${fen} ${san}`;
+    let result = replayed.get(id);
+    if (result === undefined) {
+      const played = playMove(fen, san);
+      result = played && { played, key: positionKey(played.fen) };
+      replayed.set(id, result);
+    }
+    return result;
+  };
+
   const addLine = (line: string[], variation: VariationId, context: string): GraphNode | null => {
     let node = nodes.get(rootKey)!;
     for (const [i, san] of line.entries()) {
-      const played = playMove(node.fen, san);
-      if (!played) {
+      const result = replay(node.fen, san);
+      if (!result) {
         problems.push(`${context}: illegal move ${san} (ply ${i + 1})`);
         return null;
       }
+      const { played, key } = result;
       if (played.san !== san) problems.push(`${context}: write ${played.san} instead of ${san}`);
-      const key = positionKey(played.fen);
       if (!node.edges.some((e) => e.uci === played.uci)) {
         node.edges.push({ san: played.san, uci: played.uci, to: key });
       }
@@ -71,7 +84,7 @@ export function buildGraph(spec: RepertoireSpec, engine: Readonly<Record<string,
       const others = [...(p.outside ?? []), ...(p.mistakes ?? [])].map((m) => m.move);
       const listed = [...accepted, ...others];
       for (const san of listed) {
-        const played = playMove(node.fen, san);
+        const played = replay(node.fen, san)?.played;
         if (!played) problems.push(`${p.id}: illegal move ${san}`);
         else if (played.san !== san) problems.push(`${p.id}: write ${played.san} instead of ${san}`);
       }

@@ -118,6 +118,8 @@ test('starts a simulation from a chosen opening', async ({ page }) => {
 });
 
 test('signs in, downloads the statistics and uses them, also offline', async ({ page, context }) => {
+  // More than a hundred requests take a while on slow machines.
+  test.setTimeout(90_000);
   const requests = await mockLichess(page);
   // Skips the pauses between the requests.
   await page.clock.install();

@@ -54,11 +54,11 @@ describe('generated exercises', () => {
   });
 
   it('start from the repertoire and leave it with a real mistake', () => {
+    const keyOf = sourceKeys();
     for (const p of puzzles) {
       expect(p.advantage, p.id).toBeGreaterThanOrEqual(MIN_ADVANTAGE);
       expect(p.cost, p.id).toBeGreaterThan(0);
-      const known = replayLine(p.line.slice(0, p.theory)).at(-1)!.fen;
-      expect(graph.nodes.has(sourceKeys()({ ...p, line: p.line.slice(0, p.theory) })), `${p.id} ${known}`).toBe(true);
+      expect(graph.nodes.has(keyOf({ ...p, line: p.line.slice(0, p.theory) })), p.id).toBe(true);
     }
   });
 

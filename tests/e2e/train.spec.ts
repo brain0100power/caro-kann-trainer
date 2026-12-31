@@ -222,7 +222,7 @@ test('settings change the training and are kept', async ({ page }) => {
   await page.getByLabel('Side at the bottom').selectOption('white');
   await page.getByLabel('Theme').selectOption('dark');
   await page.reload();
-  expect(await page.evaluate(() => document.documentElement.style.colorScheme)).toBe('dark');
+  await expect.poll(() => page.evaluate(() => document.documentElement.style.colorScheme)).toBe('dark');
   await start(page);
   await expect(button(page, 'Hint')).toHaveCount(0);
   expect((await square(page, 'e8').boundingBox())!.y).toBeLessThan((await square(page, 'e1').boundingBox())!.y);
