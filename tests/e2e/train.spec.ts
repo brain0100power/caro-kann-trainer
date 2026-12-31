@@ -111,6 +111,7 @@ test('schedules a missed position for the next day and tracks progress', async (
   await expect(page.getByTestId('empty')).toBeVisible();
   await page.getByRole('link', { name: 'Settings' }).click();
   await setNumber(page, /New positions, at most/, 2);
+  await setNumber(page, /Weight of simulated games/, 0);
   await page.getByLabel('Repeat missed positions').uncheck();
   await start(page);
   const missed = (await current(page)).node;

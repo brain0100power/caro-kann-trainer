@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { encounterEstimates } from '../../src/learning/encounter';
+import { encounterChances } from '../../src/learning/encounter';
 import { replayAttempts } from '../../src/learning/memory';
 import { computeStatistics, weakestVariation } from '../../src/learning/stats';
 import { buildGraph } from '../../src/repertoire/graph';
@@ -9,7 +9,7 @@ import type { Attempt } from '../../src/training/attempts';
 import { at, attempt } from '../helpers';
 
 const graph = buildGraph(repertoireSpec);
-const encounter = encounterEstimates(graph);
+const encounter = encounterChances(graph, null);
 const stats = (attempts: Attempt[], now: number, selected = ALL_VARIATIONS) =>
   computeStatistics({ graph, attempts, memories: replayAttempts(attempts), encounter, targetRetention: 0.9, selected, now, period: 30 });
 

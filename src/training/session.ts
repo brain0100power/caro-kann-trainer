@@ -3,6 +3,8 @@ import { hasEvidence, showAnswer, startExercise, type Exercise, type Outcome } f
 
 export interface SessionItem {
   positionId: string;
+  /** Number of the simulated game this position belongs to. */
+  game?: number;
   repeat: boolean;
 }
 
@@ -33,20 +35,20 @@ export interface SessionRecord {
   mode?: SessionMode;
 }
 
-export type SessionMode = 'daily' | 'mistakes' | 'drill';
+export type SessionMode = 'daily' | 'mistakes' | 'drill' | 'simulation';
 
 /** Longer pauses are treated as breaks, not training. */
 export const MAX_STEP_MS = 120_000;
 
-export function startSession(id: string, positionIds: readonly string[], now: number, options: Pick<Session, 'mode' | 'limitMs'>): Session | null {
-  const first = positionIds[0];
+export function startSession(id: string, items: readonly SessionItem[], now: number, options: Pick<Session, 'mode' | 'limitMs'>): Session | null {
+  const first = items[0];
   if (first === undefined) return null;
   return {
     id,
     startedAt: now,
-    queue: positionIds.map((positionId) => ({ positionId, repeat: false })),
+    queue: [...items],
     index: 0,
-    exercise: startExercise(first, now),
+    exercise: startExercise(first.positionId, now),
     ...options,
     activeMs: 0,
     dropped: 0,
@@ -78,14 +80,15 @@ export function nextExercise(session: Session, now: number): Session {
   const index = session.index + 1;
   const activeMs = session.activeMs + Math.min(MAX_STEP_MS, Math.max(0, now - session.exercise.startedAt));
   const timeUp = session.limitMs !== null && activeMs >= session.limitMs;
-  const queue = timeUp ? session.queue.filter((q, i) => i < index || q.repeat) : session.queue;
+  const queue = timeUp ? session.queue.filter((q, i) => i < index || (q.repeat && q.game === undefined)) : session.queue;
   const item = queue[index];
+  const dropped = timeUp ? session.queue.slice(index).filter((q) => !q.repeat).length : 0;
   return {
     ...session,
     index,
     queue,
     activeMs,
-    dropped: session.dropped + session.queue.length - queue.length,
+    dropped: session.dropped + dropped,
     exercise: item ? startExercise(item.positionId, now) : session.exercise,
   };
 }
@@ -101,8 +104,22 @@ export function stopSession(open: Session): Session {
   return { ...session, index, queue: session.queue.slice(0, index), dropped: session.dropped + dropped };
 }
 
+/** Positions of the current game up to now, or just the current position outside of games. */
+export function currentGame(s: Session): string[] {
+  const game = s.queue[s.index]!.game;
+  const ids = s.queue.slice(0, s.index + 1).filter((q, i) => i === s.index || (game !== undefined && q.game === game));
+  return ids.map((q) => q.positionId);
+}
+
+/** Whether the simulated game continues after the current position. */
+export const gameContinues = (s: Session): boolean => {
+  const game = s.queue[s.index]?.game;
+  return game !== undefined && s.queue[s.index + 1]?.game === game;
+};
+
 export function toAttempt(session: Session, id: string, now: number, repertoireVersion: string): Attempt {
   const ex = session.exercise;
+  const item = session.queue[session.index]!;
   if (!ex.outcome) throw new Error('The exercise is not finished');
   return {
     id,
@@ -115,8 +132,9 @@ export function toAttempt(session: Session, id: string, now: number, repertoireV
     wrongMoves: ex.wrongMoves,
     answer: ex.answer?.san ?? null,
     durationMs: Math.max(0, now - ex.startedAt),
-    repeat: session.queue[session.index]!.repeat,
+    repeat: item.repeat,
     repertoireVersion,
+    ...(item.game !== undefined && { game: true }),
   };
 }
 

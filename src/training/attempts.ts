@@ -14,6 +14,8 @@ export interface Attempt {
   /** Second look within the same session. Never counts toward statistics or mastery. */
   repeat: boolean;
   repertoireVersion: string;
+  /** Answered as part of a simulated game. Missing in attempts from before Milestone 4. */
+  game?: boolean;
 }
 
 const HOUR = 3_600_000;
@@ -48,6 +50,7 @@ export function isAttempt(value: unknown): value is Attempt {
     (a.answer === null || typeof a.answer === 'string') &&
     isTime(a.durationMs) &&
     typeof a.repeat === 'boolean' &&
-    typeof a.repertoireVersion === 'string'
+    typeof a.repertoireVersion === 'string' &&
+    (a.game === undefined || typeof a.game === 'boolean')
   );
 }

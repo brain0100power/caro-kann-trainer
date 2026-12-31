@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import type { Source } from '../../opponent/statistics';
 import { formatLine } from '../../chess/position';
 import { formatDay, percent, plural, ratio } from '../../components/format';
 import { MASTERED_STABILITY, RESOLVED_AFTER } from '../../learning/memory';
@@ -7,13 +8,15 @@ import { computeStatistics, weakestVariation, type DayResult, type StatisticsInp
 
 interface Props {
   input: Omit<StatisticsInput, 'period'>;
+  /** Games behind the chances of meeting a position. Null: author's estimates. */
+  source: Source | null;
   onTrain: (request: SessionRequest) => void;
   onStudy: (positionId: string) => void;
 }
 
 const PERIOD = 30;
 
-export function ProgressView({ input, onTrain, onStudy }: Props) {
+export function ProgressView({ input, source, onTrain, onStudy }: Props) {
   const { graph, selected } = input;
   const s = computeStatistics({ ...input, period: PERIOD });
   const all = s.overall;
@@ -54,7 +57,7 @@ export function ProgressView({ input, onTrain, onStudy }: Props) {
         <h3 id="estimated">Estimated</h3>
         <dl className="tiles">
           <Tile label="Recall tomorrow" value={percent(all.retention!)} note="Average chance of recalling a practised position tomorrow, calculated by the FSRS memory model." />
-          <Tile label="Decisions covered per game" value={percent(s.weightedCoverage)} note="Weighted by how common moves are in the author's judgment, not by game statistics." />
+          <Tile label="Decisions covered per game" value={percent(s.weightedCoverage)} note={source ? `Weighted by how often White plays the moves in ${source.games}. ${source.used < source.total ? `${source.total - source.used} of ${source.total} positions have too few games and use the app's estimates.` : ''}` : "Weighted by the app's estimates of how common moves are, not by game statistics."} />
         </dl>
       </section>
 

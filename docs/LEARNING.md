@@ -40,7 +40,7 @@ Order of due reviews:
 
     priority = sqrt(chance of meeting the position) × (1 − estimated recall) × severity
 
-- **Chance of meeting:** product of White's move shares along the line, with transpositions added up. The shares come from four coarse levels in `src/repertoire/frequency.ts`. They are the author's judgment, not statistics. Milestone 4 replaces them with game data where available.
+- **Chance of meeting:** see "Move frequencies" below.
 - **Severity:** 1.5 if the last problem of an open mistake included a move the engine check rates as clearly worse, otherwise 1. The number of failures is not used, because it already lowers estimated recall.
 - **No starvation:** the 3rd, 8th, 13th ... review goes to the position overdue for longest.
 
@@ -48,17 +48,35 @@ The score only ranks positions. The factors 1.5 and the square root are starting
 
 New positions come in order of their chance of being met, which introduces lines from the start. Every fourth slot goes to the variation with the smallest practised share.
 
+## Move frequencies
+
+Two different numbers are used:
+- **Conditional share:** how often White plays a move once a position is on the board. Learn mode shows it, and the simulated opponent draws from it.
+- **Chance of meeting a position:** the product of the conditional shares along the line, added up over all move orders. It assumes 1.e4 c6 and that Black follows the repertoire.
+
+The shares come from the Lichess Opening Explorer: games of Lichess players by rating and speed, or master games. The total includes White moves outside the repertoire, so covered moves can add up to less than 100%.
+
+**Fallback:** without data, or below 100 games in a position, four coarse levels in `src/repertoire/frequency.ts` are used. They are a curated estimate, not statistics, and the app says so. They assume that White stays inside the repertoire.
+
+## Simulated games
+
+White draws each move from the conditional shares of the covered moves. The setting "White plays" changes the weights: share² (mostly common moves), share (as in the games), √share (more rare moves), or equal weights. A move without any games is never played, except with equal weights.
+
+- Only games that end in a selected (or the chosen) variation are played. The draw is conditioned on that, which equals drawing freely and discarding the rest. If the games never lead there, the app says so.
+- After a correct move the game goes on by itself (can be switched off). After a wrong one, the answer is shown and the game goes on with the repertoire move.
+- A game ends where the repertoire line ends.
+- At the start of a game, moves already shown in the session and moves of variations that are not selected are played automatically.
+- Positions in games are normal exercises: first looks are rated, further looks in the same session are repeats.
+
 ## Daily training
 
 1. Slots = session length ÷ (median time per exercise × (1 + share of missed first looks)). Before there are 10 data points: 30 seconds and 30%.
-2. Slots are split by weight: 40 reviews, 25 new, 10 earlier mistakes. Unused slots go to reviews, then new, then mistakes. Weight 0 switches a part off.
-3. If more is due than fits, the weight of new positions is halved, not removed.
+2. Slots are split by weight: 40 reviews, 25 new, 25 simulated games, 10 earlier mistakes. Games are drawn first and start late enough to fit their share; if the share is below two positions, a game is played only on some days. A due position that comes up in one is not asked again. They use only practised positions, and need at least two that were not seen that day. Positions already played in games that day count against their share. Unused slots go to reviews, then new, then mistakes. Weight 0 switches a part off.
+3. If more is due than fits, the weights of new positions and games are halved, not removed.
 4. New positions are limited per day (default 12).
 5. When the time is up, remaining planned positions are dropped and stay due. Repeats of missed positions are still shown.
 
 "Earlier mistakes" are open mistakes that are not due and were not seen that day. If the weight of reviews is 0, due mistakes are included. If nothing is available, the app says so instead of filling the time.
-
-The planned 25% for opening simulation will be added with that mode in Milestone 4.
 
 ## Mistakes
 

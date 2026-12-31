@@ -1,4 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { playedLine } from '../../opponent/simulation';
+import type { Source } from '../../opponent/statistics';
 import { START_FEN, formatLine, playMove, type PlayedMove } from '../../chess/position';
 import { Board } from '../../components/Board';
 import { Explanation } from '../../components/Explanation';
@@ -8,7 +10,7 @@ import type { GraphNode, RepertoireGraph } from '../../repertoire/types';
 import type { Settings } from '../../settings/settings';
 import type { Attempt } from '../../training/attempts';
 import { answerExercise, namesAnswer, showAnswer, skipExercise, takeHint, type Exercise } from '../../training/exercise';
-import { isFinished, nextExercise, sessionSummary, toAttempt, updateExercise, type Session } from '../../training/session';
+import { currentGame, gameContinues, isFinished, nextExercise, sessionSummary, toAttempt, updateExercise, type Session } from '../../training/session';
 import { StartScreen } from './StartScreen';
 
 /** Everything non-deterministic the trainer needs. */
@@ -23,6 +25,9 @@ interface Props {
   settings: Settings;
   attempts: readonly Attempt[];
   planInput: PlanInput;
+  /** Games that the simulated opponent follows. Null: author's estimates. */
+  source: Source | null;
+  seed: number;
   session: Session | null;
   env: Environment;
   onSession: (session: Session | null) => void;
@@ -35,10 +40,26 @@ interface Props {
 
 export function TrainView(props: Props) {
   const { session } = props;
-  if (!session) return <StartScreen input={props.planInput} onStart={props.onStart} />;
+  if (!session) return <StartScreen input={props.planInput} source={props.source} seed={props.seed} onStart={props.onStart} />;
   if (isFinished(session)) return <Summary {...props} session={session} />;
-  return <Drill key={session.index} {...props} session={session} />;
+  return (
+    <>
+      <p className="visually-hidden" role="status" data-testid="announcement">{announceReply(props.graph, session)}</p>
+      <Drill key={session.index} {...props} session={session} />
+    </>
+  );
 }
+
+/** In a game the screen changes by itself, so screen readers hear the result and White's reply. */
+function announceReply(graph: RepertoireGraph, session: Session): string {
+  const [before, now] = [session.queue[session.index - 1], session.queue[session.index]!];
+  if (now.game === undefined || before?.game !== now.game) return '';
+  const correct = session.results[session.index - 1]?.outcome === 'unaided' ? 'Correct. ' : '';
+  return `${correct}White plays ${playedLine(graph, currentGame(session)).at(-1)}.`;
+}
+
+/** Pause after a correct move in a simulated game, before White replies. */
+const REPLY_MS = 700;
 
 const PIECES: Record<string, string> = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', O: 'king' };
 
@@ -55,7 +76,8 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
   const d = node.decision!;
   const solution = playMove(node.fen, d.play)!;
   const shown = ex.answer ?? (ex.outcome ? solution : null);
-  const lastWhite = lastMoveOf(node);
+  const line = playedLine(graph, currentGame(session));
+  const lastWhite = lastMoveOf(line);
   const isNew = !item.repeat && !attempts.some((a) => a.positionId === d.id && a.sessionId !== session.id && a.outcome !== 'skipped');
   const orientation = flipped ? (settings.orientation === 'black' ? 'white' : 'black') : settings.orientation;
 
@@ -74,6 +96,17 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
     if (isFinished(next)) onFinish(next);
     onSession(next);
   };
+
+  // A game flows on by itself while everything is right.
+  const continues = gameContinues(session);
+  const flows = settings.autoContinue && continues && ex.outcome === 'unaided' && ex.last?.verdict.kind === 'preferred';
+  const lineEnds = graph.nodes.get(node.edges[0]!.to)!.edges.length === 0;
+  const reply = useEffectEvent(proceed);
+  useEffect(() => {
+    if (!flows) return;
+    const timer = setTimeout(reply, REPLY_MS);
+    return () => clearTimeout(timer);
+  }, [flows]);
 
   return (
     <main className="learn">
@@ -98,12 +131,13 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
         <div>
           <p className="status">
             <span data-testid="progress">Exercise {session.index + 1} of {session.queue.length}</span>
+            {item.game !== undefined && <span data-testid="game">Game {item.game}</span>}
             {item.repeat ? <span>Repeat</span> : isNew && <span>New position</span>}
           </p>
           <progress value={session.results.length} max={session.queue.length} aria-label="Session progress" />
         </div>
         <h2 ref={heading} tabIndex={-1}>{ex.outcome ? 'Result' : 'Black to move'}</h2>
-        <p data-testid="line">{formatLine(node.line)}</p>
+        <p data-testid="line">{formatLine(line)}</p>
 
         {ex.lookedUp && !ex.outcome && <p className="note">You opened Learn mode during this exercise, so it counts as answered with help.</p>}
 
@@ -111,6 +145,9 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
           <Feedback exercise={ex} node={node} />
         </div>
 
+        {ex.outcome && item.game !== undefined && !flows && (
+          <p className="hint" data-testid="game-status">{continues ? `The game goes on with ${d.play}.` : `End of this game.${lineEnds ? ' The repertoire line stops here.' : ''}`}</p>
+        )}
         {ex.outcome ? (
           <>
             <button className="primary" autoFocus onClick={proceed}>Continue</button>
@@ -154,10 +191,10 @@ function Drill({ graph, settings, attempts, session, env, onSession, onAttempt, 
   );
 }
 
-function lastMoveOf(node: GraphNode): PlayedMove | null {
+function lastMoveOf(line: readonly string[]): PlayedMove | null {
   let fen: string | undefined;
   let last: PlayedMove | null = null;
-  for (const san of node.line) {
+  for (const san of line) {
     last = playMove(fen ?? START_FEN, san);
     fen = last?.fen;
   }

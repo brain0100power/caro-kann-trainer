@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { playMove, sideToMove, type PlayedMove } from '../../chess/position';
 import { Board } from '../../components/Board';
 import { Explanation } from '../../components/Explanation';
+import { percent } from '../../components/format';
+import { moveShares } from '../../opponent/frequencies';
+import type { Source, Statistics } from '../../opponent/statistics';
 import { judgeMove, type MoveVerdict } from '../../repertoire/graph';
 import type { GraphNode, RepertoireGraph } from '../../repertoire/types';
 import { currentNode, follow, goTo, walkLine } from './navigation';
@@ -14,12 +17,15 @@ interface Feedback {
 
 interface Props {
   graph: RepertoireGraph;
+  statistics: Statistics | null;
+  /** Description of the games behind the statistics. */
+  source: Source | null;
   /** Moves to open with, for example a position missed in training. */
   initialLine: readonly string[];
   initialOrientation: 'white' | 'black';
 }
 
-export function LearnView({ graph, initialLine, initialOrientation }: Props) {
+export function LearnView({ graph, statistics, source, initialLine, initialOrientation }: Props) {
   const [walk, setWalk] = useState(() => walkLine(graph, initialLine));
   const [orientation, setOrientation] = useState(initialOrientation);
   const [feedback, setFeedback] = useState<Feedback | null>(null);
@@ -95,7 +101,7 @@ export function LearnView({ graph, initialLine, initialOrientation }: Props) {
           {feedback?.key === node.key && <MoveFeedback feedback={feedback} blackToMove={blackToMove} />}
         </div>
 
-        <Moves node={node} onFollow={(e) => { setFeedback(null); setWalk(follow(walk, e)); }} />
+        <Moves node={node} statistics={statistics} source={source} onFollow={(e) => { setFeedback(null); setWalk(follow(walk, e)); }} />
         {node.decision && <Explanation position={node.decision} />}
 
         <details>
@@ -123,14 +129,22 @@ function MoveFeedback({ feedback: { san, verdict }, blackToMove }: { feedback: F
   );
 }
 
-function Moves({ node, onFollow }: { node: GraphNode; onFollow: (edge: GraphNode['edges'][number]) => void }) {
+function Moves({ node, statistics, source, onFollow }: { node: GraphNode; statistics: Statistics | null; source: Source | null; onFollow: (edge: GraphNode['edges'][number]) => void }) {
   if (node.edges.length === 0) return <p className="note">End of the prepared line.</p>;
+  const shares = node.decision ? null : moveShares(node, statistics);
+  const other = shares ? 1 - shares.moves.reduce((sum, m) => sum + m.share, 0) : 0;
   return (
     <div className="next">
       <h2>{node.decision ? 'Repertoire move' : 'White can play'}</h2>
       <div className="next-moves">
         {node.edges.map((e) => <button key={e.uci} onClick={() => onFollow(e)}>{e.san}</button>)}
       </div>
+      {shares?.source === 'games' && (
+        <p className="hint" data-testid="shares">
+          {shares.moves.map((m) => `${m.edge.san} ${percent(m.share)}`).join(', ')}
+          {other >= 0.005 && `, other moves ${percent(other)}`}. White's moves here in {source?.games}.
+        </p>
+      )}
     </div>
   );
 }

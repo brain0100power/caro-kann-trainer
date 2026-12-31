@@ -1,7 +1,9 @@
 import type { GraphNode, RepertoireGraph, VariationId } from '../repertoire/types';
 import type { Settings } from '../settings/settings';
+import { simulateGame, type GameRules } from '../opponent/simulation';
+import type { Statistics } from '../opponent/statistics';
 import type { Attempt } from '../training/attempts';
-import { MAX_STEP_MS } from '../training/session';
+import { MAX_STEP_MS, type SessionItem } from '../training/session';
 import { dueDay, isOpenMistake, retrievability, seenOn, trainingDay, type Memory } from './memory';
 
 export type Random = () => number;
@@ -10,13 +12,16 @@ export type SessionRequest =
   | { mode: 'daily' }
   | { mode: 'mistakes'; filter: MistakeFilter }
   /** Positions of one variation, or of all variations selected in the settings. */
-  | { mode: 'drill'; variation: VariationId | 'all' };
+  | { mode: 'drill'; variation: VariationId | 'all' }
+  /** Games against the simulated opponent, from the first move or from the start of a variation. */
+  | { mode: 'simulation'; variation: VariationId | 'all' };
 
 export type Part = 'reviews' | 'fresh' | 'mistakes';
 export interface SessionPlan {
-  positionIds: string[];
-  /** Exercises per kind. In drills, `reviews` includes positions that are not due yet. */
+  items: SessionItem[];
+  /** Exercises per kind outside of games. In drills, `reviews` includes positions that are not due yet. */
   parts: Record<Part, number>;
+  games: number;
   /** Training time after which no further planned position is started. */
   limitMs: number | null;
   estimateMs: number;
@@ -28,6 +33,8 @@ export interface PlanInput {
   attempts: readonly Attempt[];
   /** Estimated chance of meeting each position. */
   encounter: ReadonlyMap<string, number>;
+  /** Game statistics for the current filters, if downloaded. */
+  statistics: Statistics | null;
   settings: Settings;
   now: number;
 }
@@ -196,6 +203,47 @@ export function openMistakes(input: PlanInput, filter: MistakeFilter): GraphNode
 
 const selected = (c: PlanInput) => [...c.graph.decisionsById.values()].filter((n) => c.settings.variations.includes(n.variation));
 
+/**
+ * Plays games until about `wanted` new positions are covered.
+ *
+ * Moves that were already shown in this session are played automatically at the
+ * start of a game, so that not every game begins with the same two exercises.
+ * The same goes for moves of variations that are not selected.
+ */
+function planGames(c: Context, wanted: number, variation: VariationId | 'all', daily: boolean, random: Random): GraphNode[][] {
+  const spec = c.graph.variations.find((v) => v.id === variation);
+  const start = c.graph.nodes.get(spec ? followLine(c.graph, spec.start) : c.graph.rootKey)!;
+  const isWanted = (n: GraphNode) => (spec ? n.variation === spec.id : c.settings.variations.includes(n.variation));
+  const rules: GameRules = {
+    // In daily training, new positions come only from the part with the daily limit.
+    allowed: (n) => !daily || memoryOf(c, n) !== undefined,
+    goal: isWanted,
+  };
+  const shown = new Set<string>(daily ? c.seen : []);
+  const isNew = (n: GraphNode) => !shown.has(idOf(n));
+  const games: GraphNode[][] = [];
+  let left = wanted;
+  for (let tries = 0; left > 0 && tries < 200; tries++) {
+    let game = simulateGame(c.graph, start, { statistics: c.statistics, style: c.settings.style }, random, rules);
+    if (!game) break;
+    if (!spec) game = game.slice(game.findLastIndex((n) => !isWanted(n)) + 1);
+    // Daily games are short: the last moves count more than the first ones, which come up all the time.
+    while (daily && game.filter(isNew).length > Math.max(2, left)) game = game.slice(1);
+    game = game.slice(Math.max(0, game.findIndex(isNew)));
+    const added = game.filter(isNew).length;
+    // A single move is an exercise, not a game.
+    if (added < (daily ? 2 : 1)) continue;
+    for (const n of game) shown.add(idOf(n));
+    left -= added;
+    games.push(game);
+  }
+  return games;
+}
+
+function followLine(graph: RepertoireGraph, line: string): string {
+  return line.split(' ').reduce((key, san) => graph.nodes.get(key)!.edges.find((e) => e.san === san)!.to, graph.rootKey);
+}
+
 /** Chooses the exercises of a session. Deterministic for the same input and random source. */
 export function planSession(input: PlanInput, request: SessionRequest, random: Random): SessionPlan {
   const c = contextOf(input);
@@ -203,15 +251,20 @@ export function planSession(input: PlanInput, request: SessionRequest, random: R
   const pace = measurePace(c.attempts);
   // Missed positions come back once, so they take time as well.
   const costMs = pace.stepMs * (1 + (s.repeatMissed ? pace.missRate : 0));
-  const finish = (parts: Record<Part, GraphNode[]>, limitMs: number | null): SessionPlan => {
-    const order = arrange(parts, random);
+  const finish = (parts: Record<Part, GraphNode[]>, limitMs: number | null, games: GraphNode[][] = []): SessionPlan => {
+    const items = toItems(arrange(parts, random), games);
     return {
-      positionIds: order.map(idOf),
+      items,
       parts: { reviews: parts.reviews.length, fresh: parts.fresh.length, mistakes: parts.mistakes.length },
+      games: games.length,
       limitMs,
-      estimateMs: order.length * costMs,
+      estimateMs: items.length * costMs,
     };
   };
+
+  if (request.mode === 'simulation') {
+    return finish({ reviews: [], fresh: [], mistakes: [] }, null, planGames(c, s.exercises, request.variation, false, random));
+  }
 
   if (request.mode === 'mistakes') {
     return finish({ reviews: [], fresh: [], mistakes: openMistakes(c, request.filter).slice(0, s.exercises) }, null);
@@ -228,21 +281,34 @@ export function planSession(input: PlanInput, request: SessionRequest, random: R
     return finish({ reviews: [...first, ...early.slice(0, s.exercises - first.length - added.length)], fresh: added, mistakes: [] }, null);
   }
 
-  const pool = selected(c).filter((n) => !c.seen.has(idOf(n)));
   const limitMs = s.sessionMinutes * MINUTE;
-  const slots = Math.max(1, Math.floor(limitMs / costMs));
-  const due = pool.filter((n) => memoryOf(c, n) && isDue(c, memoryOf(c, n)!));
+  const allSlots = Math.max(1, Math.floor(limitMs / costMs));
+  const unseen = selected(c).filter((n) => !c.seen.has(idOf(n)));
+  const allDue = unseen.filter((n) => memoryOf(c, n) && isDue(c, memoryOf(c, n)!));
+  // With more due than fits, new material and games are halved but never stopped.
+  const relief = allDue.length > allSlots ? 0.5 : 1;
+
+  // Games first: a due position that comes up in a game does not need a second look.
+  const gameWeight = s.shares.simulation * relief;
+  const allWeights = s.shares.reviews + s.shares.fresh * relief + s.shares.mistakes + gameWeight;
+  const playedToday = new Set(c.attempts.filter((a) => a.game && trainingDay(a.at) === c.day).map((a) => a.positionId)).size;
+  const gameSlots = (allSlots * gameWeight) / allWeights - playedToday;
+  // The shortest game has two positions. If less than that is wanted, one is played only on some days.
+  const games = planGames(c, gameSlots >= 2 ? Math.round(gameSlots) : random() * 2 < gameSlots ? 2 : 0, 'all', true, random);
+  const inGames = new Set(games.flat());
+  const slots = Math.max(0, allSlots - inGames.size);
+  const pool = unseen.filter((n) => !inGames.has(n));
+  const due = allDue.filter((n) => !inGames.has(n));
   const introducedToday = [...c.memories.values()].filter((m) => m.firstDay === c.day && c.graph.decisionsById.has(m.positionId)).length;
   const fresh = orderFresh(c, pool.filter((n) => !memoryOf(c, n))).slice(0, Math.max(0, s.newPositions - introducedToday));
   // Due mistakes belong to the reviews, unless those are switched off.
-  const mistakes = openMistakes(c, 'all').filter((n) => !c.seen.has(idOf(n)) && (s.shares.reviews === 0 || !isDue(c, memoryOf(c, n)!)));
-  // With more due than fits, new material is halved but never stopped.
-  const overloaded = due.length > slots;
-  const weights = { reviews: s.shares.reviews, fresh: s.shares.fresh / (overloaded ? 2 : 1), mistakes: s.shares.mistakes };
+  const mistakes = openMistakes(c, 'all').filter((n) => !inGames.has(n) && !c.seen.has(idOf(n)) && (s.shares.reviews === 0 || !isDue(c, memoryOf(c, n)!)));
+  const weights = { reviews: s.shares.reviews, fresh: s.shares.fresh * relief, mistakes: s.shares.mistakes };
   const counts = allocate(slots, weights, { reviews: due.length, fresh: fresh.length, mistakes: mistakes.length });
   return finish(
     { reviews: orderReviews(c, due).slice(0, counts.reviews), fresh: fresh.slice(0, counts.fresh), mistakes: mistakes.slice(0, counts.mistakes) },
     limitMs,
+    games,
   );
 }
 
@@ -262,4 +328,20 @@ export function dueOverview(input: PlanInput): { due: number; nextDay: number | 
   const days = selected(c).flatMap((n) => (memoryOf(c, n) ? [nextReview(c, memoryOf(c, n)!)] : []));
   const later = days.filter((d) => d > c.day);
   return { due: days.length - later.length, nextDay: later.length > 0 ? Math.min(...later) : null };
+}
+
+/** Spreads the games evenly between the single exercises. Only the first look at a position counts. */
+function toItems(singles: readonly GraphNode[], games: readonly (readonly GraphNode[])[]): SessionItem[] {
+  const order: { node: GraphNode; game?: number }[] = [];
+  const block = Math.ceil(singles.length / (games.length + 1));
+  for (let i = 0; i <= games.length; i++) {
+    order.push(...singles.slice(i * block, (i + 1) * block).map((node) => ({ node })));
+    order.push(...(games[i] ?? []).map((node) => ({ node, game: i + 1 })));
+  }
+  const shown = new Set<GraphNode>();
+  return order.map(({ node, game }) => {
+    const repeat = shown.has(node);
+    shown.add(node);
+    return { positionId: idOf(node), repeat, ...(game !== undefined && { game }) };
+  });
 }

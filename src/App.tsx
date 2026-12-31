@@ -1,21 +1,25 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { LearnView } from './features/learn/LearnView';
 import { ProgressView } from './features/progress/ProgressView';
 import { SettingsView } from './features/settings/SettingsView';
 import { TrainView, type Environment } from './features/train/TrainView';
-import { encounterEstimates } from './learning/encounter';
+import { useLichess } from './features/opponent/useLichess';
+import { encounterChances } from './learning/encounter';
 import { replayAttempts } from './learning/memory';
 import { planSession, type SessionRequest } from './learning/plan';
+import type { Account, LoginResult } from './opponent/lichess';
+import { MIN_GAMES } from './opponent/frequencies';
+import { describeFilters, whiteNodes, type Statistics } from './opponent/statistics';
 import { buildGraph } from './repertoire/graph';
 import { repertoireSpec } from './repertoire/index';
 import type { Settings } from './settings/settings';
 import type { Store } from './storage/store';
+import { seeded } from './training/random';
 import { withoutFuture, type Attempt } from './training/attempts';
 import { hasEvidence, lookUp, showAnswer } from './training/exercise';
 import { isFinished, startSession, stopSession, toAttempt, type Session } from './training/session';
 
 const graph = buildGraph(repertoireSpec);
-const encounter = encounterEstimates(graph);
 
 const TABS = [
   ['train', 'Train'],
@@ -35,6 +39,10 @@ export interface InitialData {
   attempts: Attempt[];
   damaged: number;
   settings: Settings;
+  statistics: Statistics[];
+  account: Account | null;
+  /** How a sign-in ended, if the page was opened by returning from Lichess. */
+  login: LoginResult['kind'];
 }
 
 export function App({ store, initial, env }: { store: Store; initial: InitialData; env: Environment }) {
@@ -43,6 +51,8 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
   const [future] = useState(initial.attempts.length - attempts.length);
   const [settings, setSettings] = useState(initial.settings);
   const [session, setSession] = useState<Session | null>(null);
+  /** Fixes the random part of the next session, so that the start screen describes exactly what will start. */
+  const [seed, setSeed] = useState(() => env.random() * 2 ** 32);
   const [studyLine, setStudyLine] = useState<readonly string[]>([]);
   const [saveFailed, setSaveFailed] = useState(false);
 
@@ -50,15 +60,24 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
     document.documentElement.style.colorScheme = settings.theme === 'system' ? 'light dark' : settings.theme;
   }, [settings.theme]);
 
-  const save = (work: Promise<void>) => {
+  const save = useCallback((work: Promise<void>) => {
     work.catch((e: unknown) => {
       console.error('Saving failed', e);
       setSaveFailed(true);
     });
-  };
+  }, []);
+
+  const lichess = useLichess({ store, graph, filters: settings.filters, initial, now: env.now, save });
+  const { statistics } = lichess;
+  const encounter = useMemo(() => encounterChances(graph, statistics), [statistics]);
+  const source = useMemo(() => {
+    const nodes = whiteNodes(graph);
+    const used = nodes.filter((n) => (statistics?.positions[n.key]?.total ?? 0) >= MIN_GAMES).length;
+    return used > 0 ? { games: describeFilters(settings.filters), used, total: nodes.length } : null;
+  }, [statistics, settings.filters]);
 
   const memories = useMemo(() => replayAttempts(attempts), [attempts]);
-  const planInput = { graph, memories, attempts, encounter, settings, now: env.now() };
+  const planInput = { graph, memories, attempts, encounter, statistics, settings, now: env.now() };
 
   // Learn mode shows the answers, so opening it during an exercise is help.
   if (tab === 'learn' && session && lookUp(session.exercise) !== session.exercise) {
@@ -70,7 +89,7 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
     if (!session || !hasEvidence(session.exercise)) return;
     const missed = { ...session, exercise: showAnswer(session.exercise) };
     save(store.savePending(toAttempt(missed, `${session.id}-${session.index}`, env.now(), graph.version)));
-  }, [session, store, env]);
+  }, [session, store, env, save]);
 
   const record = (a: Attempt) => {
     setAttempts((all) => [...all, a]);
@@ -100,9 +119,10 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
     const last = stop();
     const known = last ? [...attempts, last] : attempts;
     const now = env.now();
-    const plan = planSession({ ...planInput, attempts: known, memories: replayAttempts(known), now }, request, env.random);
-    const next = startSession(env.newId(), plan.positionIds, now, { mode: request.mode, limitMs: plan.limitMs });
-    if (next) save(store.saveSession({ id: next.id, startedAt: now, finishedAt: null, planned: plan.positionIds.length, mode: request.mode }));
+    const plan = planSession({ ...planInput, attempts: known, memories: replayAttempts(known), now }, request, seeded(seed));
+    setSeed(env.random() * 2 ** 32);
+    const next = startSession(env.newId(), plan.items, now, { mode: request.mode, limitMs: plan.limitMs });
+    if (next) save(store.saveSession({ id: next.id, startedAt: now, finishedAt: null, planned: plan.items.filter((i) => !i.repeat).length, mode: request.mode }));
     setSession(next);
     window.location.hash = 'train';
   };
@@ -134,6 +154,8 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
           settings={settings}
           attempts={attempts}
           planInput={planInput}
+          seed={seed}
+          source={source}
           session={session}
           env={env}
           onSession={setSession}
@@ -144,10 +166,11 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
           onStudy={study}
         />
       )}
-      {tab === 'learn' && <LearnView key={studyLine.join(' ')} graph={graph} initialLine={studyLine} initialOrientation={settings.orientation} />}
+      {tab === 'learn' && <LearnView key={studyLine.join(' ')} graph={graph} statistics={statistics} source={source} initialLine={studyLine} initialOrientation={settings.orientation} />}
       {tab === 'progress' && (
         <ProgressView
           input={{ graph, attempts, memories, encounter, targetRetention: settings.retention / 100, selected: settings.variations, now: planInput.now }}
+          source={source}
           onTrain={start}
           onStudy={study}
         />
@@ -155,7 +178,9 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
       {tab === 'settings' && (
         <SettingsView
           settings={settings}
-          variations={graph.variations}
+          graph={graph}
+          lichess={lichess}
+          now={planInput.now}
           onChange={(s) => {
             setSettings(s);
             save(store.saveSettings(s));

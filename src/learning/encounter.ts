@@ -1,28 +1,28 @@
-import type { GraphEdge, GraphNode, RepertoireGraph } from '../repertoire/types';
+import type { GraphNode, RepertoireGraph } from '../repertoire/types';
 import { sideToMove } from '../chess/position';
-import { FREQUENCY_WEIGHT, whiteFrequencies } from '../repertoire/frequency';
-
-/** Relative weight of one of White's moves. Only the ratio between siblings matters. */
-export type WhiteWeight = (node: GraphNode, edge: GraphEdge) => number;
-
-export const editorialWeight: WhiteWeight = (node, edge) =>
-  FREQUENCY_WEIGHT[whiteFrequencies[node.line.join(' ')]?.[edge.san] ?? 'occasional'];
+import { moveShares, type MoveShare } from '../opponent/frequencies';
+import type { Statistics } from '../opponent/statistics';
 
 /**
- * Estimated chance that a game reaches each decision, given that White stays
- * within the covered moves and Black follows the repertoire. Different move
- * orders to the same position add up.
+ * Overall chance that a game which starts 1.e4 c6 reaches each decision, given
+ * that Black follows the repertoire: the product of White's conditional move
+ * shares along the way, added up over all move orders.
+ *
+ * With game statistics this includes games in which White leaves the
+ * repertoire. Where only estimates exist, White is assumed to stay inside it.
  */
-export function encounterEstimates(graph: RepertoireGraph, weight: WhiteWeight = editorialWeight): Map<string, number> {
+export function encounterChances(
+  graph: RepertoireGraph,
+  statistics: Statistics | null,
+  shares: (node: GraphNode) => readonly MoveShare[] = (n) => moveShares(n, statistics).moves,
+): Map<string, number> {
   const incoming = new Map<string, { from: GraphNode; share: number }[]>();
   for (const node of graph.nodes.values()) {
-    const black = sideToMove(node.fen) === 'b';
-    const total = node.edges.reduce((sum, e) => sum + weight(node, e), 0);
-    for (const e of node.edges) {
-      // Validated graphs have exactly one Black move, so its share is 1.
-      const share = black ? 1 : total > 0 ? weight(node, e) / total : 0;
-      incoming.set(e.to, [...(incoming.get(e.to) ?? []), { from: node, share }]);
-    }
+    const certain = node.key === graph.rootKey || sideToMove(node.fen) === 'b';
+    // Validated graphs have exactly one first move and one Black move per position.
+    const moves = certain ? node.edges.map((edge) => ({ edge, share: 1 })) : shares(node);
+    // A covered move without games keeps a tiny chance, so that it stays in the order of training.
+    for (const { edge, share } of moves) incoming.set(edge.to, [...(incoming.get(edge.to) ?? []), { from: node, share: Math.max(share, 1e-4) }]);
   }
   const reach = new Map<string, number>([[graph.rootKey, 1]]);
   const chance = (key: string): number => {

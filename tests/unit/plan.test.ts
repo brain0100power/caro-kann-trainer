@@ -1,25 +1,32 @@
 import { describe, expect, it } from 'vitest';
 import { playMove, positionKey, START_FEN } from '../../src/chess/position';
-import { encounterEstimates } from '../../src/learning/encounter';
+import { encounterChances } from '../../src/learning/encounter';
 import { dueDay, replayAttempts, trainingDay } from '../../src/learning/memory';
-import { allocate, interleave, measurePace, dueOverview, openMistakes, planSession, reviewPriority, type PlanInput } from '../../src/learning/plan';
+import { allocate, interleave, measurePace, dueOverview, openMistakes, planSession, reviewPriority, type PlanInput, type SessionRequest } from '../../src/learning/plan';
 import { whiteFrequencies } from '../../src/repertoire/frequency';
 import { buildGraph } from '../../src/repertoire/graph';
 import { repertoireSpec } from '../../src/repertoire/index';
 import { DEFAULT_SETTINGS, type Settings } from '../../src/settings/settings';
 import type { Attempt } from '../../src/training/attempts';
+import type { SessionItem } from '../../src/training/session';
 import { at, attempt, seeded } from '../helpers';
 
 const graph = buildGraph(repertoireSpec);
-const encounter = encounterEstimates(graph);
+const encounter = encounterChances(graph, null);
 const nodes = [...graph.decisionsById.values()];
 const ids = nodes.map((n) => n.decision!.id);
 const byChance = [...ids].sort((a, b) => encounter.get(b)! - encounter.get(a)!);
 
 const input = (attempts: Attempt[], now: number, settings: Partial<Settings> = {}): PlanInput => ({
-  graph, attempts, encounter, now, memories: replayAttempts(attempts), settings: { ...DEFAULT_SETTINGS, ...settings },
+  graph, attempts, encounter, statistics: null, now, memories: replayAttempts(attempts), settings: { ...DEFAULT_SETTINGS, shares: noGames, ...settings },
 });
-const daily = (i: PlanInput, seed = 1) => planSession(i, { mode: 'daily' }, seeded(seed));
+const plan = (i: PlanInput, request: SessionRequest, random = seeded(1)) => {
+  const result = planSession(i, request, random);
+  return { ...result, ids: result.items.map((item) => item.positionId) };
+};
+const daily = (i: PlanInput, seed = 1) => plan(i, { mode: 'daily' }, seeded(seed));
+/** Daily training without games, to look at the other parts alone. */
+const noGames = { reviews: 40, fresh: 25, simulation: 0, mistakes: 10 };
 
 describe('encounter estimates', () => {
   it('only names moves that exist in the repertoire', () => {
@@ -41,7 +48,7 @@ describe('encounter estimates', () => {
 
   it('adds up move orders that transpose', () => {
     // 1.e4 c6 2.c4 d5 3.exd5 cxd5 4.d4 and 2.d4 d5 3.exd5 cxd5 4.c4 reach the same position.
-    const equal = encounterEstimates(graph, () => 1);
+    const equal = encounterChances(graph, null, (n) => n.edges.map((edge) => ({ edge, share: 1 / n.edges.length })));
     const viaD4 = (1 / 7) * (1 / 6) * (1 / 4);
     const viaC4 = (1 / 7) * (1 / 2) * (1 / 2);
     const node = nodes.find((n) => n.key === positionKey('e4 c6 d4 d5 exd5 cxd5 c4'.split(' ').reduce((f, san) => playMove(f, san)!.fen, START_FEN)))!;
@@ -103,9 +110,9 @@ describe('daily training', () => {
   const backlog = ids.map((id, i) => attempt(id, at(1) + i * 1000, 'failed'));
 
   it('starts new users with the most common positions, up to the daily limit', () => {
-    const plan = daily(input([], at(1)));
-    expect(plan.parts).toEqual({ reviews: 0, fresh: 12, mistakes: 0 });
-    expect(plan.positionIds).toEqual(expect.arrayContaining(byChance.slice(0, 5)));
+    const result = daily(input([], at(1)));
+    expect(result.parts).toEqual({ reviews: 0, fresh: 12, mistakes: 0 });
+    expect(result.ids).toEqual(expect.arrayContaining(byChance.slice(0, 5)));
   });
 
   it('counts positions introduced earlier the same day against the limit', () => {
@@ -117,7 +124,7 @@ describe('daily training', () => {
   it('uses the session length', () => {
     const short = daily(input(backlog, at(60), { sessionMinutes: 10 }));
     const long = daily(input(backlog, at(60), { sessionMinutes: 40 }));
-    expect(long.positionIds.length).toBeGreaterThan(1.8 * short.positionIds.length);
+    expect(long.ids.length).toBeGreaterThan(1.8 * short.ids.length);
     expect(short.limitMs).toBe(600_000);
     expect(short.estimateMs).toBeLessThanOrEqual(600_000);
   });
@@ -136,7 +143,7 @@ describe('daily training', () => {
   it('plans nothing when nothing is due and new positions are off', () => {
     const list = ids.map((id) => attempt(id, at(1), 'unaided'));
     const i = input(list, at(1, 20), { newPositions: 0 });
-    expect(daily(i).positionIds).toEqual([]);
+    expect(daily(i).ids).toEqual([]);
     expect(dueOverview(i)).toEqual({ due: 0, nextDay: trainingDay(at(1)) + 2 });
     expect(daily(input(list, at(3, 20), { newPositions: 0 })).parts.reviews).toBeGreaterThan(0);
   });
@@ -147,7 +154,7 @@ describe('daily training', () => {
     const failedAgain = [...history, attempt('adv-tal', at(60), 'failed')];
     const m = replayAttempts(failedAgain).get('adv-tal')!;
     expect(dueDay(m, 0.9)).toBeGreaterThan(trainingDay(at(61)));
-    expect(daily(input(failedAgain, at(60, 20), { newPositions: 0 })).positionIds).toEqual([]);
+    expect(daily(input(failedAgain, at(60, 20), { newPositions: 0 })).ids).toEqual([]);
     expect(daily(input(failedAgain, at(61), { newPositions: 0 })).parts).toEqual({ reviews: 0, fresh: 0, mistakes: 1 });
     expect(daily(input(failedAgain, at(80), { newPositions: 0 })).parts).toEqual({ reviews: 1, fresh: 0, mistakes: 0 });
   });
@@ -155,34 +162,34 @@ describe('daily training', () => {
   it('leaves a skipped position alone until the next day', () => {
     const list = [attempt('adv-tal', at(1), 'failed'), attempt('adv-tal', at(5, 10), 'skipped'), attempt('adv-tal', at(5, 11), 'unaided')];
     const off = { newPositions: 0 };
-    expect(daily(input(list.slice(0, 1), at(5, 9), off)).positionIds).toEqual(['adv-tal']);
-    expect(daily(input(list, at(5, 12), off)).positionIds).toEqual([]);
+    expect(daily(input(list.slice(0, 1), at(5, 9), off)).ids).toEqual(['adv-tal']);
+    expect(daily(input(list, at(5, 12), off)).ids).toEqual([]);
     expect(dueOverview(input(list, at(5, 12), off))).toEqual({ due: 0, nextDay: trainingDay(at(6)) });
-    expect(daily(input(list, at(6), off)).positionIds).toEqual(['adv-tal']);
+    expect(daily(input(list, at(6), off)).ids).toEqual(['adv-tal']);
   });
 
   it('includes due mistakes in the mistakes when reviews are switched off, and reports the rest as due', () => {
     const list = [attempt('adv-tal', at(1), 'failed'), attempt('sid-e4', at(1), 'unaided')];
-    const i = input(list, at(20), { shares: { reviews: 0, fresh: 0, mistakes: 10 } });
-    expect(daily(i).positionIds).toEqual(['adv-tal']);
+    const i = input(list, at(20), { shares: { reviews: 0, fresh: 0, simulation: 0, mistakes: 10 } });
+    expect(daily(i).ids).toEqual(['adv-tal']);
     expect(dueOverview(i).due).toBe(2);
   });
 
   it('only uses selected variations, has no duplicates and is reproducible', () => {
     const i = input(backlog, at(60), { variations: ['panov'] });
-    const plan = daily(i, 3);
-    expect(plan.positionIds.length).toBeGreaterThan(0);
-    expect(plan.positionIds.every((id) => graph.decisionsById.get(id)!.variation === 'panov')).toBe(true);
-    expect(new Set(plan.positionIds).size).toBe(plan.positionIds.length);
-    expect(daily(i, 3)).toEqual(plan);
+    const result = daily(i, 3);
+    expect(result.ids.length).toBeGreaterThan(0);
+    expect(result.ids.every((id) => graph.decisionsById.get(id)!.variation === 'panov')).toBe(true);
+    expect(new Set(result.ids).size).toBe(result.ids.length);
+    expect(daily(i, 3)).toEqual(result);
   });
 
   it('gives the longest overdue positions a place even when they are rare', () => {
     const rare = byChance.at(-1)!;
     const list = [attempt(rare, at(1), 'failed'), ...ids.filter((id) => id !== rare).map((id) => attempt(id, at(20), 'failed', { sessionId: id }))];
-    const plan = daily(input(list, at(60), { sessionMinutes: 5 }));
-    expect(plan.parts.reviews).toBeLessThanOrEqual(5);
-    expect(plan.positionIds).toContain(rare);
+    const result = daily(input(list, at(60), { sessionMinutes: 5 }));
+    expect(result.parts.reviews).toBeLessThanOrEqual(5);
+    expect(result.ids).toContain(rare);
   });
 
   it('reaches every position within a few weeks of daily training', () => {
@@ -190,7 +197,7 @@ describe('daily training', () => {
     const random = seeded(7);
     for (let day = 1; day <= 60; day++) {
       const i = input(list, at(day), { sessionMinutes: 10, repeatMissed: false });
-      planSession(i, { mode: 'daily' }, random).positionIds.forEach((id, n) => list.push(attempt(id, at(day) + n * 25_000, random() < 0.75 ? 'unaided' : 'failed', { sessionId: `d${day}` })));
+      plan(i, { mode: 'daily' }, random).ids.forEach((id, n) => list.push(attempt(id, at(day) + n * 25_000, random() < 0.75 ? 'unaided' : 'failed', { sessionId: `d${day}` })));
     }
     expect(new Set(list.map((a) => a.positionId)).size).toBe(ids.length);
   });
@@ -210,7 +217,7 @@ describe('mistake sessions', () => {
     expect(names(at21, 'recurring')).toEqual(['adv-tal']);
     expect(names(at21, 'recent')).toEqual(['adv-root']);
     expect(names(at21, 'all')).toEqual(['adv-tal', 'adv-root']);
-    expect(planSession(at21, { mode: 'mistakes', filter: 'recent' }, seeded(1))).toMatchObject({ positionIds: ['adv-root'], limitMs: null });
+    expect(plan(at21, { mode: 'mistakes', filter: 'recent' })).toMatchObject({ ids: ['adv-root'], limitMs: null });
   });
 
   it('drops resolved mistakes', () => {
@@ -223,10 +230,118 @@ describe('drills', () => {
     const panov = nodes.filter((n) => n.variation === 'panov').map((n) => n.decision!.id);
     const list = [...panov.slice(0, 2).map((id) => attempt(id, at(1), 'failed')), ...panov.slice(2, 8).map((id) => attempt(id, at(30), 'unaided'))];
     const i = input(list, at(30, 20), { variations: ['advance'], exercises: 7, newPositions: 3 });
-    const plan = planSession(i, { mode: 'drill', variation: 'panov' }, seeded(1));
-    expect(plan.positionIds).toHaveLength(7);
-    expect(plan.positionIds).toEqual(expect.arrayContaining(panov.slice(0, 2)));
-    expect(plan.parts).toEqual({ reviews: 4, fresh: 3, mistakes: 0 });
+    const drill = plan(i, { mode: 'drill', variation: 'panov' });
+    expect(drill.ids).toHaveLength(7);
+    expect(drill.ids).toEqual(expect.arrayContaining(panov.slice(0, 2)));
+    expect(drill.parts).toEqual({ reviews: 4, fresh: 3, mistakes: 0 });
+  });
+});
+
+describe('simulated games', () => {
+  const play = (settings: Partial<Settings> = {}, variation: 'all' | 'panov' | 'exchange' | 'sidelines' = 'all', seed = 1) =>
+    planSession(input([], at(1), settings), { mode: 'simulation', variation }, seeded(seed));
+  const gamesOf = (items: SessionItem[]) => {
+    const games = new Map<number, string[]>();
+    for (const i of items) if (i.game !== undefined) games.set(i.game, [...(games.get(i.game) ?? []), i.positionId]);
+    return [...games.values()];
+  };
+
+  it('are connected lines that start with the first move', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const { items } = play({}, 'all', seed);
+      const games = gamesOf(items);
+      expect(games[0]![0]).toBe('sid-e4');
+      for (const game of games) {
+        game.slice(1).forEach((id, i) => {
+          const before = graph.decisionsById.get(game[i]!)!;
+          const reply = graph.nodes.get(before.edges[0]!.to)!;
+          expect(reply.edges.map((e) => e.to)).toContain(graph.decisionsById.get(id)!.key);
+        });
+      }
+    }
+  });
+
+  it('vary, cover about the wanted number of positions, and count each position once', () => {
+    const { items, games } = play({ exercises: 20 });
+    const first = items.filter((i) => !i.repeat).map((i) => i.positionId);
+    expect(games).toBeGreaterThan(1);
+    expect(first.length).toBeGreaterThanOrEqual(20);
+    expect(first.length).toBeLessThan(35);
+    expect(new Set(first).size).toBe(first.length);
+    expect(play({ exercises: 20 }, 'all', 2).items).not.toEqual(items);
+    expect(play({ exercises: 20 }).items).toEqual(items);
+  });
+
+  it('can be limited to a variation, also one that is not selected', () => {
+    for (const variation of ['panov', 'exchange', 'sidelines'] as const) {
+      const games = gamesOf(play({ variations: ['advance'], exercises: 10 }, variation).items);
+      expect(games.length).toBeGreaterThan(0);
+      for (const g of games) expect(graph.decisionsById.get(g.at(-1)!)!.variation).toBe(variation);
+    }
+    const free = gamesOf(play({ variations: ['fantasy'], exercises: 10 }).items);
+    expect(free.every((g) => graph.decisionsById.get(g.at(-1)!)!.variation === 'fantasy')).toBe(true);
+  });
+
+  it('always start when they are possible, however rare the selected opening is', () => {
+    for (let seed = 0; seed < 50; seed++) expect(play({ variations: ['two-knights'], style: 'main' }, 'all', seed).games).toBeGreaterThan(0);
+  });
+
+  it('stops when every position was shown', () => {
+    const { items } = play({ exercises: 50 }, 'panov');
+    expect(items.length).toBeGreaterThan(5);
+    expect(items.length).toBeLessThan(50);
+  });
+
+  describe('in daily training', () => {
+    const known = ids.map((id) => attempt(id, at(1), 'unaided', { sessionId: id }));
+    const withGames = { shares: DEFAULT_SETTINGS.shares, newPositions: 0 };
+
+    it('take about their share and use only practised positions', () => {
+      const few = known.filter((a) => ['sid-e4', 'sid-d4', 'adv-root', 'exc-root', 'cla-root'].includes(a.positionId));
+      const small = daily(input(few, at(2), { ...withGames, newPositions: 5 }));
+      expect(small.games).toBeGreaterThan(0);
+      for (const g of gamesOf(small.items)) expect(few.map((a) => a.positionId)).toEqual(expect.arrayContaining(g));
+      expect(small.parts.fresh).toBe(5);
+      const all = daily(input(known, at(40), withGames));
+      const played = new Set(gamesOf(all.items).flat()).size;
+      expect(played / new Set(all.ids).size).toBeGreaterThan(0.08);
+      expect(played / new Set(all.ids).size).toBeLessThan(0.45);
+    });
+
+    it('do not ask about variations that are not selected', () => {
+      for (let seed = 0; seed < 20; seed++) {
+        const { items } = daily(input(known, at(40), { ...withGames, variations: ['panov'] }), seed);
+        expect(items.every((i) => graph.decisionsById.get(i.positionId)!.variation === 'panov')).toBe(true);
+      }
+    });
+
+    it('keep to their share in short sessions on average', () => {
+      let inGames = 0;
+      let all = 0;
+      for (let seed = 0; seed < 300; seed++) {
+        const { items } = daily(input(known, at(40), { ...withGames, sessionMinutes: 5 }), seed);
+        inGames += items.filter((i) => i.game !== undefined).length;
+        all += items.length;
+        expect(items.some((i) => i.game === undefined)).toBe(true);
+      }
+      expect(inGames / all).toBeGreaterThan(0.08);
+      expect(inGames / all).toBeLessThan(0.3);
+    });
+
+    it('do not repeat a due position as a single exercise', () => {
+      const { items } = daily(input(known, at(40), withGames));
+      const first = items.filter((i) => !i.repeat).map((i) => i.positionId);
+      expect(new Set(first).size).toBe(first.length);
+      expect(items.filter((i) => i.game === undefined && i.repeat)).toEqual([]);
+    });
+
+    it('are not planned again after they were played that day, without practice, or with weight 0', () => {
+      const played = daily(input(known, at(2, 10), withGames)).items.filter((i) => i.game !== undefined).map((i) => attempt(i.positionId, at(2, 11), 'unaided', { game: true, sessionId: i.positionId }));
+      expect(played.length).toBeGreaterThan(3);
+      expect(daily(input([...known, ...played], at(2, 12), withGames)).games).toBeLessThanOrEqual(1);
+      expect(daily(input([], at(1), withGames)).games).toBe(0);
+      expect(daily(input(known, at(40))).games).toBe(0);
+    });
   });
 });
 

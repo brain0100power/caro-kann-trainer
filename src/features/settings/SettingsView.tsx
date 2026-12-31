@@ -1,20 +1,23 @@
 import { useId } from 'react';
-import type { VariationSpec } from '../../repertoire/types';
+import type { RepertoireGraph } from '../../repertoire/types';
+import { OpponentSettings } from '../opponent/OpponentSettings';
+import type { Lichess } from '../opponent/useLichess';
 import { DEFAULT_SETTINGS, LIMITS, normalizeSettings, type Settings } from '../../settings/settings';
 
 interface Props {
   settings: Settings;
-  variations: readonly VariationSpec[];
+  graph: RepertoireGraph;
+  lichess: Lichess;
+  now: number;
   onChange: (settings: Settings) => void;
 }
 
-export function SettingsView({ settings: s, variations, onChange }: Props) {
+export function SettingsView({ settings: s, graph, lichess, now, onChange }: Props) {
   const set = (patch: Partial<Settings>) => onChange(normalizeSettings({ ...s, ...patch }));
 
   // At least one part has to stay switched on.
   const weightLimits = (part: keyof Settings['shares']): readonly [number, number] => {
-    const { reviews, fresh, mistakes } = s.shares;
-    return [reviews + fresh + mistakes === s.shares[part] ? 1 : LIMITS.shares[0], LIMITS.shares[1]];
+    return [Object.entries(s.shares).every(([p, n]) => p === part || n === 0) ? 1 : LIMITS.shares[0], LIMITS.shares[1]];
   };
 
   return (
@@ -28,6 +31,7 @@ export function SettingsView({ settings: s, variations, onChange }: Props) {
         <p className="hint">Weights for the parts of the training. Only their ratio matters, and 0 switches a part off. If one part has too few positions, the others fill the time.</p>
         <NumberField label="Weight of due reviews" value={s.shares.reviews} limits={weightLimits('reviews')} onCommit={(reviews) => set({ shares: { ...s.shares, reviews } })} />
         <NumberField label="Weight of new positions" value={s.shares.fresh} limits={weightLimits('fresh')} onCommit={(fresh) => set({ shares: { ...s.shares, fresh } })} />
+        <NumberField label="Weight of simulated games" value={s.shares.simulation} limits={weightLimits('simulation')} onCommit={(simulation) => set({ shares: { ...s.shares, simulation } })} />
         <NumberField label="Weight of earlier mistakes" value={s.shares.mistakes} limits={weightLimits('mistakes')} onCommit={(mistakes) => set({ shares: { ...s.shares, mistakes } })} />
       </fieldset>
 
@@ -37,12 +41,14 @@ export function SettingsView({ settings: s, variations, onChange }: Props) {
         <p className="hint">Higher values mean more frequent reviews.</p>
         <NumberField label="New positions, at most" value={s.newPositions} limits={LIMITS.newPositions} onCommit={(newPositions) => set({ newPositions })} />
         <p className="hint">Per day in daily training, per session in drills.</p>
-        <NumberField label="Exercises per drill or mistake session" value={s.exercises} limits={LIMITS.exercises} onCommit={(exercises) => set({ exercises })} />
+        <NumberField label="Exercises per drill, mistake or simulation session" value={s.exercises} limits={LIMITS.exercises} onCommit={(exercises) => set({ exercises })} />
         <label className="check">
           <input type="checkbox" checked={s.repeatMissed} onChange={(e) => set({ repeatMissed: e.target.checked })} />
           Repeat missed positions at the end of the session
         </label>
       </fieldset>
+
+      <OpponentSettings settings={s} graph={graph} lichess={lichess} now={now} onChange={set} />
 
       <fieldset>
         <legend>Answers</legend>
@@ -51,8 +57,16 @@ export function SettingsView({ settings: s, variations, onChange }: Props) {
       </fieldset>
 
       <fieldset>
+        <legend>Simulated games</legend>
+        <label className="check">
+          <input type="checkbox" checked={s.autoContinue} onChange={(e) => set({ autoContinue: e.target.checked })} />
+          Continue by itself after a correct move
+        </label>
+      </fieldset>
+
+      <fieldset>
         <legend>Variations to train</legend>
-        {variations.map((v) => {
+        {graph.variations.map((v) => {
           const checked = s.variations.includes(v.id);
           return (
             <label className="check" key={v.id}>

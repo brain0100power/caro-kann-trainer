@@ -1,6 +1,8 @@
 import { openDB, type DBSchema } from 'idb';
 import { DEFAULT_SETTINGS, normalizeSettings, type Settings } from '../settings/settings';
 import { isAttempt, type Attempt } from '../training/attempts';
+import { isAccount, type Account } from '../opponent/lichess';
+import { isStatistics, type Statistics } from '../opponent/statistics';
 import type { SessionRecord } from '../training/session';
 
 export interface Store {
@@ -19,6 +21,12 @@ export interface Store {
   saveSession(session: SessionRecord): Promise<void>;
   loadSettings(): Promise<Settings>;
   saveSettings(settings: Settings): Promise<void>;
+  /** One entry per filter selection. Unreadable entries are left out and can be downloaded again. */
+  loadStatistics(): Promise<Statistics[]>;
+  saveStatistics(statistics: Statistics): Promise<void>;
+  /** The Lichess sign-in. It is a secret: never export, log or display it. */
+  loadAccount(): Promise<Account | null>;
+  saveAccount(account: Account | null): Promise<void>;
 }
 
 interface Schema extends DBSchema {
@@ -26,10 +34,12 @@ interface Schema extends DBSchema {
   sessions: { key: string; value: SessionRecord };
   settings: { key: string; value: Settings };
   pending: { key: string; value: Attempt };
+  statistics: { key: string; value: Statistics };
+  account: { key: string; value: Account };
 }
 
 export const DB_NAME = 'caro-kann-trainer';
-export const DB_VERSION = 2;
+export const DB_VERSION = 3;
 
 export async function openStore(name = DB_NAME): Promise<Store> {
   const db = await openDB<Schema>(name, DB_VERSION, {
@@ -41,6 +51,10 @@ export async function openStore(name = DB_NAME): Promise<Store> {
         database.createObjectStore('settings');
       }
       if (oldVersion < 2) database.createObjectStore('pending');
+      if (oldVersion < 3) {
+        database.createObjectStore('statistics', { keyPath: 'key' });
+        database.createObjectStore('account');
+      }
     },
     // Let a newer version of the app in another tab upgrade the database.
     blocking: (_current, _blocked, event) => (event.target as IDBDatabase).close(),
@@ -74,6 +88,20 @@ export async function openStore(name = DB_NAME): Promise<Store> {
     async saveSettings(settings) {
       await db.put('settings', settings, 'current');
     },
+    async loadStatistics() {
+      const all: unknown[] = await db.getAll('statistics');
+      return all.filter(isStatistics);
+    },
+    async saveStatistics(statistics) {
+      await db.put('statistics', statistics);
+    },
+    async loadAccount() {
+      const account: unknown = await db.get('account', 'lichess');
+      return isAccount(account) ? account : null;
+    },
+    async saveAccount(account) {
+      await (account ? db.put('account', account, 'lichess') : db.delete('account', 'lichess'));
+    },
   };
 }
 
@@ -81,6 +109,8 @@ export async function openStore(name = DB_NAME): Promise<Store> {
 export function memoryStore(): Store {
   const attempts: Attempt[] = [];
   const sessions = new Map<string, SessionRecord>();
+  const statistics = new Map<string, Statistics>();
+  let account: Account | null = null;
   let settings = DEFAULT_SETTINGS;
   return {
     persistent: false,
@@ -92,5 +122,9 @@ export function memoryStore(): Store {
     saveSession: async (s) => void sessions.set(s.id, s),
     loadSettings: async () => settings,
     saveSettings: async (s) => void (settings = s),
+    loadStatistics: async () => [...statistics.values()],
+    saveStatistics: async (s) => void statistics.set(s.key, s),
+    loadAccount: async () => account,
+    saveAccount: async (a) => void (account = a),
   };
 }

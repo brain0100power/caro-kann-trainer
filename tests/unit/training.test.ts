@@ -4,7 +4,7 @@ import { buildGraph } from '../../src/repertoire/graph';
 import { repertoireSpec } from '../../src/repertoire/index';
 import { withoutFuture } from '../../src/training/attempts';
 import { answerExercise, lookUp, namesAnswer, showAnswer, skipExercise, startExercise, takeHint, type Exercise, type Outcome, type Retries } from '../../src/training/exercise';
-import { MAX_STEP_MS, isFinished, nextExercise, sessionSummary, startSession, stopSession, toAttempt, updateExercise, type Session } from '../../src/training/session';
+import { MAX_STEP_MS, gameContinues, isFinished, nextExercise, sessionSummary, startSession, stopSession, toAttempt, updateExercise, type Session } from '../../src/training/session';
 import { at, attempt } from '../helpers';
 
 const graph = buildGraph(repertoireSpec);
@@ -81,8 +81,9 @@ describe('answer disclosure', () => {
 
 describe('session', () => {
   const finish = (s: Session, outcome: Outcome, repeatMissed = true) => updateExercise(s, { ...s.exercise, outcome }, repeatMissed);
+  const single = (...ids: string[]) => ids.map((positionId) => ({ positionId, repeat: false }));
   const untimed = { mode: 'drill', limitMs: null } as const;
-  const session = startSession('s', ['adv-tal', 'adv-root'], 1000, untimed)!;
+  const session = startSession('s', single('adv-tal', 'adv-root'), 1000, untimed)!;
 
   it('does not start without exercises', () => expect(startSession('s', [], 0, untimed)).toBeNull());
 
@@ -109,12 +110,26 @@ describe('session', () => {
   });
 
   it('stops planned positions when the time is up, but keeps repeats', () => {
-    const timed = startSession('s', ['adv-tal', 'adv-root', 'sid-e4'], 0, { mode: 'daily', limitMs: 60_000 })!;
+    const timed = startSession('s', single('adv-tal', 'adv-root', 'sid-e4'), 0, { mode: 'daily', limitMs: 60_000 })!;
     expect(nextExercise(finish(timed, 'unaided'), 59_000).queue).toHaveLength(3);
     const late = nextExercise(finish(timed, 'failed'), 60_000);
     expect(late.queue.map((q) => q.positionId)).toEqual(['adv-tal', 'adv-tal']);
     expect(late.dropped).toBe(2);
     expect(isFinished(nextExercise(finish(late, 'unaided'), 61_000))).toBe(true);
+  });
+
+  it('cuts games short when the time is up, including positions already shown', () => {
+    const items = [{ positionId: 'sid-e4', repeat: false, game: 1 }, { positionId: 'sid-d4', repeat: true, game: 1 }, { positionId: 'adv-root', repeat: false, game: 2 }];
+    const timed = startSession('s', items, 0, { mode: 'daily', limitMs: 1000 })!;
+    expect(gameContinues(timed)).toBe(true);
+    expect(gameContinues({ ...timed, index: 1 })).toBe(false);
+    expect(gameContinues(session)).toBe(false);
+    const late = nextExercise(finish(timed, 'unaided'), 2000);
+    expect(isFinished(late)).toBe(true);
+    // The second item was a repeat, so only one position is really left out.
+    expect(late.dropped).toBe(1);
+    expect(toAttempt(finish(timed, 'unaided'), 'a', 1, '1').game).toBe(true);
+    expect(toAttempt(finish(session, 'unaided'), 'a', 1, '1')).not.toHaveProperty('game');
   });
 
   it('counts a long pause as a break and ignores a clock that runs backwards', () => {

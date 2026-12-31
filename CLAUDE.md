@@ -9,6 +9,7 @@ Static client-side app: React, strict TypeScript, Vite. No backend, accounts, tr
 
 - `src/chess/`: position identity and move helpers around chess.js
 - `src/repertoire/`: authored data (`data/*.ts`), graph builder with validation, move judgment
+- `src/opponent/`: Lichess client, move statistics, weighted opponent
 - `src/learning/`: scheduling (FSRS), planning, statistics; rules in `docs/LEARNING.md`, keep it in step with the code
 - `src/training/`: exercise rules, attempts, session flow (pure functions)
 - `src/settings/`, `src/storage/`: validated settings; IndexedDB store with an in-memory fallback
@@ -38,7 +39,8 @@ TypeScript stays on 6.0.x until typescript-eslint supports 7.
 - Attempts are append-only. Repeats and skips never count in statistics.
 - Database changes get a new version block in `src/storage/store.ts`; never edit a released one.
 - Scheduling state is derived from attempts and never stored. Same-day looks never lengthen an interval.
-- Move frequencies in `frequency.ts` are editorial estimates; label them as such.
+- Move frequencies in `frequency.ts` are editorial estimates; label them as such, and never mix them with game statistics without saying so.
+- The Lichess token is a secret: never log, export or display it. Tests never contact Lichess.
 - A failed first attempt, a hint or a revealed answer never counts as unaided recall.
 
 ## Working rules

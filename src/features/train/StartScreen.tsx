@@ -1,6 +1,8 @@
 import { useState } from 'react';
+import type { Source } from '../../opponent/statistics';
 import { formatDay, plural } from '../../components/format';
 import { dueOverview, openMistakes, planSession, type MistakeFilter, type PlanInput, type SessionRequest } from '../../learning/plan';
+import { seeded } from '../../training/random';
 import type { VariationId } from '../../repertoire/types';
 
 const FILTERS: readonly (readonly [MistakeFilter, string])[] = [
@@ -9,12 +11,13 @@ const FILTERS: readonly (readonly [MistakeFilter, string])[] = [
   ['all', 'All open'],
 ];
 
-export function StartScreen({ input, onStart }: { input: PlanInput; onStart: (request: SessionRequest) => void }) {
+export function StartScreen({ input, seed, source, onStart }: { input: PlanInput; seed: number; source: Source | null; onStart: (request: SessionRequest) => void }) {
   const { graph, memories, settings } = input;
-  // The numbers do not depend on the random order.
-  const daily = planSession(input, { mode: 'daily' }, () => 0);
+  // The session starts with the same seed, so this is exactly what will be played.
+  const plan = (request: SessionRequest) => planSession(input, request, seeded(seed));
+  const daily = plan({ mode: 'daily' });
   const { reviews, fresh, mistakes } = daily.parts;
-  const contents = ([[reviews, 'due review'], [fresh, 'new position'], [mistakes, 'earlier mistake']] as const)
+  const contents = ([[daily.games, 'simulated game'], [reviews, 'due review'], [fresh, 'new position'], [mistakes, 'earlier mistake']] as const)
     .filter(([n]) => n > 0)
     .map(([n, name]) => plural(n, name))
     .join(', ');
@@ -25,7 +28,9 @@ export function StartScreen({ input, onStart }: { input: PlanInput; onStart: (re
   const [chosen, setChosen] = useState<MistakeFilter | null>(null);
   const filter = chosen ?? (counts.get('recurring')! > 0 ? 'recurring' : 'all');
   const [variation, setVariation] = useState<VariationId | 'all'>('all');
-  const drill = planSession(input, { mode: 'drill', variation }, () => 0);
+  const [opening, setOpening] = useState<VariationId | 'all'>('all');
+  const drill = plan({ mode: 'drill', variation });
+  const playable = plan({ mode: 'simulation', variation: opening }).items.length > 0;
 
   return (
     <main className="page">
@@ -34,7 +39,7 @@ export function StartScreen({ input, onStart }: { input: PlanInput; onStart: (re
 
       <section className="card" aria-labelledby="daily-title">
         <h3 id="daily-title">Daily training</h3>
-        {daily.positionIds.length > 0 ? (
+        {daily.items.length > 0 ? (
           <>
             <p data-testid="plan">{contents}. About {plural(Math.max(1, Math.round(daily.estimateMs / 60_000)), 'minute')}.</p>
             <button className="primary" onClick={() => onStart({ mode: 'daily' })}>Start training</button>
@@ -46,6 +51,30 @@ export function StartScreen({ input, onStart }: { input: PlanInput; onStart: (re
               : `Nothing is due today.${nextDay === null ? '' : ` The next review is due on ${formatDay(nextDay)}.`} For more practice, use a drill.`}
           </p>
         )}
+      </section>
+
+      <section className="card" aria-labelledby="simulation-title">
+        <h3 id="simulation-title">Simulation</h3>
+        <p>Play opening games. White varies the moves from game to game.</p>
+        <div className="field">
+          <label htmlFor="simulation-variation">Opening</label>
+          <select id="simulation-variation" value={opening} onChange={(e) => setOpening(e.target.value as VariationId | 'all')}>
+            <option value="all">{settings.variations.length === graph.variations.length ? 'Any' : 'Any selected in the settings'}</option>
+            {graph.variations.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
+          </select>
+        </div>
+        {!playable && <p data-testid="no-games">In these games, White never plays the moves that lead there. Choose another opening, or change how White plays.</p>}
+        <button disabled={!playable} onClick={() => onStart({ mode: 'simulation', variation: opening })}>Start simulation</button>
+        <p className="hint" data-testid="source">
+          {settings.style === 'even'
+            ? 'White plays all covered moves equally often.'
+            : !source
+              ? 'White\'s moves follow the app\'s estimates, not real games.'
+              : source.used === source.total
+                ? `White's moves follow ${source.games}.`
+                : `White's moves follow ${source.games} in ${source.used} of ${source.total} positions, and the app's estimates in the others.`}{' '}
+          <a href="#settings">Change</a>
+        </p>
       </section>
 
       <section className="card" aria-labelledby="mistakes-title">
@@ -75,8 +104,8 @@ export function StartScreen({ input, onStart }: { input: PlanInput; onStart: (re
             {graph.variations.map((v) => <option key={v.id} value={v.id}>{v.name}</option>)}
           </select>
         </div>
-        {drill.positionIds.length === 0 && <p data-testid="drill-empty">You have not practised this selection yet, and new positions are set to 0 in the settings.</p>}
-        <button disabled={drill.positionIds.length === 0} onClick={() => onStart({ mode: 'drill', variation })}>Start drill</button>
+        {drill.items.length === 0 && <p data-testid="drill-empty">You have not practised this selection yet, and new positions are set to 0 in the settings.</p>}
+        <button disabled={drill.items.length === 0} onClick={() => onStart({ mode: 'drill', variation })}>Start drill</button>
       </section>
 
       <p className="hint" data-testid="practised">{practised === 0 ? 'You have not practised any positions yet.' : `Practised so far: ${practised} of ${graph.decisionsById.size} positions.`}</p>

@@ -26,6 +26,19 @@ describe.each([
     expect((await store.loadSettings()).theme).toBe('dark');
   });
 
+  it('keeps statistics per selection, and the sign-in until it is removed', async () => {
+    const store = await open();
+    const entry = (key: string, total: number) => ({ key, positions: { k: { total, moves: { d4: total }, fetchedAt: 1 } } });
+    await store.saveStatistics(entry('a', 1));
+    await store.saveStatistics(entry('b', 2));
+    await store.saveStatistics(entry('a', 3));
+    expect(await store.loadStatistics()).toEqual([entry('a', 3), entry('b', 2)]);
+    await store.saveAccount({ token: 't', expiresAt: 9 });
+    expect(await store.loadAccount()).toEqual({ token: 't', expiresAt: 9 });
+    await store.saveAccount(null);
+    expect(await store.loadAccount()).toBeNull();
+  });
+
   it('starts empty with default settings', async () => {
     const store = await open();
     expect(await store.loadAttempts()).toEqual({ attempts: [], damaged: 0 });
@@ -62,6 +75,27 @@ describe('IndexedDB store', () => {
     expect((await store.loadAttempts()).attempts).toHaveLength(2);
   });
 
+  it('upgrades a version 2 database with an open exercise and older settings', async () => {
+    const db = name();
+    const old = await openDB(db, 2, {
+      upgrade(d) {
+        d.createObjectStore('attempts', { keyPath: 'id' }).createIndex('by-position', 'positionId');
+        d.createObjectStore('sessions', { keyPath: 'id' });
+        d.createObjectStore('settings');
+        d.createObjectStore('pending');
+      },
+    });
+    await old.put('attempts', attempt);
+    await old.put('pending', { ...attempt, id: 's-1' }, 'current');
+    await old.put('settings', { newPositions: 7, shares: { reviews: 50, fresh: 20, mistakes: 0 } }, 'current');
+    old.close();
+    const store = await openStore(db);
+    expect((await store.loadAttempts()).attempts).toHaveLength(2);
+    expect(await store.loadSettings()).toEqual({ ...DEFAULT_SETTINGS, newPositions: 7, shares: { reviews: 50, fresh: 20, simulation: 25, mistakes: 0 } });
+    expect(await store.loadStatistics()).toEqual([]);
+    expect(await store.loadAccount()).toBeNull();
+  });
+
   it('adds a pending miss when the page was closed, but only once', async () => {
     const db = name();
     const missed = { ...attempt, id: 's-0', outcome: 'failed' as const };
@@ -91,6 +125,10 @@ describe('IndexedDB store', () => {
     await store.addAttempt(attempt);
     const raw = await openDB(db, DB_VERSION);
     await raw.put('attempts', { id: 'x', outcome: 'perfect' });
+    await raw.put('statistics', { key: 'x', positions: { k: { total: 'many' } } });
+    await raw.put('account', { token: 5 }, 'lichess');
+    expect(await store.loadStatistics()).toEqual([]);
+    expect(await store.loadAccount()).toBeNull();
     await raw.put('settings', { exercises: 'many', theme: 'dark' }, 'current');
     expect(await store.loadAttempts()).toEqual({ attempts: [attempt], damaged: 1 });
     expect(await raw.count('attempts')).toBe(2);
@@ -112,8 +150,13 @@ describe('normalizeSettings', () => {
   });
 
   it('accepts a part with weight 0, but not all of them', () => {
-    expect(normalizeSettings({ shares: { reviews: 0, fresh: 5 } }).shares).toEqual({ reviews: 0, fresh: 5, mistakes: DEFAULT_SETTINGS.shares.mistakes });
-    expect(normalizeSettings({ shares: { reviews: 0, fresh: 0, mistakes: 0 } }).shares).toEqual(DEFAULT_SETTINGS.shares);
+    expect(normalizeSettings({ shares: { reviews: 0, fresh: 5 } }).shares).toEqual({ ...DEFAULT_SETTINGS.shares, reviews: 0, fresh: 5 });
+    expect(normalizeSettings({ shares: { reviews: 0, fresh: 0, simulation: 0, mistakes: 0 } }).shares).toEqual(DEFAULT_SETTINGS.shares);
+  });
+
+  it('repairs impossible opponent filters', () => {
+    expect(normalizeSettings({ filters: { database: 'x', ratingFrom: 2000, ratingTo: 1200, speeds: [] } }).filters).toEqual({ database: 'lichess', ratingFrom: 2000, ratingTo: 2000, speeds: ['blitz', 'rapid'] });
+    expect(normalizeSettings({ filters: { ratingFrom: 1500, speeds: ['rapid', 'chess'] }, style: 'random' })).toMatchObject({ filters: { ratingFrom: 1400, speeds: ['rapid'] }, style: 'realistic' });
   });
 
   it('drops unknown variations and never leaves none', () => {

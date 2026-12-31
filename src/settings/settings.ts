@@ -1,20 +1,27 @@
 import type { VariationId } from '../repertoire/types';
+import type { Style } from '../opponent/frequencies';
+import { RATING_GROUPS, SPEEDS, type Filters } from '../opponent/statistics';
 import type { HintLevel, Retries } from '../training/exercise';
 
 export interface Settings {
   /** Length of the daily training. */
   sessionMinutes: number;
   /** Relative weights of the parts of the daily training. 0 switches a part off. */
-  shares: { reviews: number; fresh: number; mistakes: number };
+  shares: { reviews: number; fresh: number; simulation: number; mistakes: number };
   /** Upper limit of new positions: per day in daily training, per session in drills. */
   newPositions: number;
   /** Estimated recall in percent at which a position is due again. */
   retention: number;
-  /** Exercises per drill or mistake session, not counting repeats. */
+  /** Exercises per drill, mistake or simulation session, not counting repeats. */
   exercises: number;
+  /** Games that the move statistics are taken from. */
+  filters: Filters;
+  style: Style;
   variations: VariationId[];
   retries: Retries;
   repeatMissed: boolean;
+  /** Simulated games go on by themselves after a correct move. */
+  autoContinue: boolean;
   maxHint: HintLevel;
   orientation: 'black' | 'white';
   theme: 'system' | 'light' | 'dark';
@@ -25,13 +32,16 @@ export const LIMITS = { sessionMinutes: [5, 60], shares: [0, 100], newPositions:
 
 export const DEFAULT_SETTINGS: Settings = {
   sessionMinutes: 20,
-  shares: { reviews: 40, fresh: 25, mistakes: 10 },
+  shares: { reviews: 40, fresh: 25, simulation: 25, mistakes: 10 },
   newPositions: 12,
   retention: 90,
   exercises: 15,
+  filters: { database: 'lichess', ratingFrom: 1400, ratingTo: 1600, speeds: ['blitz', 'rapid'] },
+  style: 'realistic',
   variations: [...ALL_VARIATIONS],
   retries: 'once',
   repeatMissed: true,
+  autoContinue: true,
   maxHint: 3,
   orientation: 'black',
   theme: 'system',
@@ -49,19 +59,32 @@ export function normalizeSettings(value: unknown): Settings {
   const shares = {
     reviews: int(rawShares.reviews, LIMITS.shares, d.shares.reviews),
     fresh: int(rawShares.fresh, LIMITS.shares, d.shares.fresh),
+    simulation: int(rawShares.simulation, LIMITS.shares, d.shares.simulation),
     mistakes: int(rawShares.mistakes, LIMITS.shares, d.shares.mistakes),
   };
+  const rawFilters = (typeof raw.filters === 'object' && raw.filters !== null ? raw.filters : {}) as Record<string, unknown>;
+  const ratingFrom = oneOf(rawFilters.ratingFrom, RATING_GROUPS, d.filters.ratingFrom);
+  const ratingTo = oneOf(rawFilters.ratingTo, RATING_GROUPS, d.filters.ratingTo);
+  const speeds = SPEEDS.filter((s) => Array.isArray(rawFilters.speeds) && (rawFilters.speeds as unknown[]).includes(s));
   const chosen = Array.isArray(raw.variations) ? ALL_VARIATIONS.filter((v) => (raw.variations as unknown[]).includes(v)) : [];
   return {
     sessionMinutes: int(raw.sessionMinutes, LIMITS.sessionMinutes, d.sessionMinutes),
     // Without any part there would be nothing to train.
-    shares: shares.reviews + shares.fresh + shares.mistakes > 0 ? shares : { ...d.shares },
+    shares: Object.values(shares).some((n) => n > 0) ? shares : { ...d.shares },
     newPositions: int(raw.newPositions, LIMITS.newPositions, d.newPositions),
     retention: int(raw.retention, LIMITS.retention, d.retention),
     exercises: int(raw.exercises, LIMITS.exercises, d.exercises),
+    filters: {
+      database: oneOf(rawFilters.database, ['lichess', 'masters'], d.filters.database),
+      ratingFrom,
+      ratingTo: ratingTo < ratingFrom ? ratingFrom : ratingTo,
+      speeds: speeds.length > 0 ? speeds : [...d.filters.speeds],
+    },
+    style: oneOf(raw.style, ['main', 'realistic', 'varied', 'even'], d.style),
     variations: chosen.length > 0 ? chosen : [...ALL_VARIATIONS],
     retries: oneOf(raw.retries, ['none', 'once', 'unlimited'], d.retries),
     repeatMissed: typeof raw.repeatMissed === 'boolean' ? raw.repeatMissed : d.repeatMissed,
+    autoContinue: typeof raw.autoContinue === 'boolean' ? raw.autoContinue : d.autoContinue,
     maxHint: oneOf(raw.maxHint, [0, 1, 2, 3], d.maxHint),
     orientation: oneOf(raw.orientation, ['black', 'white'], d.orientation),
     theme: oneOf(raw.theme, ['system', 'light', 'dark'], d.theme),
