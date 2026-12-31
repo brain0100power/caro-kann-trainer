@@ -3,9 +3,10 @@ import { DEFAULT_SETTINGS, normalizeSettings, type Settings } from '../settings/
 import { isAttempt, type Attempt } from '../training/attempts';
 import { isAccount, type Account } from '../opponent/lichess';
 import { isStatistics, type Statistics } from '../opponent/statistics';
-import type { SessionRecord } from '../training/session';
+import { isSessionRecord, type SessionRecord } from '../training/session';
 import { isPuzzleAttempt, type PuzzleAttempt } from '../punish/session';
 import { isGame, type Game } from '../games/game';
+import { additions, type UserData } from './backup';
 
 export interface Store {
   /** False when the browser refuses storage and progress ends with the page. */
@@ -36,6 +37,10 @@ export interface Store {
   /** Adds games, or replaces those with the same id. */
   saveGames(games: readonly Game[]): Promise<void>;
   deleteGames(): Promise<void>;
+  /** Everything the user has done. Unlike loadAttempts, this leaves an unfinished exercise alone. */
+  readUserData(): Promise<UserData>;
+  /** Adds what is missing from a backup, all or nothing. Null keeps the settings. */
+  restore(backup: UserData, settings: Settings | null): Promise<void>;
 }
 
 interface Schema extends DBSchema {
@@ -51,6 +56,15 @@ interface Schema extends DBSchema {
 
 export const DB_NAME = 'caro-kann-trainer';
 export const DB_VERSION = 4;
+
+/**
+ * Ends a transaction at once. Otherwise the browser waits for the page after the
+ * last request, and drops the data if the page is closed in that moment.
+ */
+async function commit(tx: { commit(): void; done: Promise<void> }, work: Promise<unknown>[]): Promise<void> {
+  tx.commit();
+  await Promise.all([...work, tx.done]);
+}
 
 export async function openStore(name = DB_NAME): Promise<Store> {
   const db = await openDB<Schema>(name, DB_VERSION, {
@@ -88,20 +102,23 @@ export async function openStore(name = DB_NAME): Promise<Store> {
     },
     async addAttempt(attempt) {
       const tx = db.transaction(['attempts', 'pending'], 'readwrite');
-      await Promise.all([tx.objectStore('attempts').add(attempt), tx.objectStore('pending').clear(), tx.done]);
+      await commit(tx, [tx.objectStore('attempts').add(attempt), tx.objectStore('pending').clear()]);
     },
     async savePending(attempt) {
-      await db.put('pending', attempt, 'current');
+      const tx = db.transaction('pending', 'readwrite');
+      await commit(tx, [tx.store.put(attempt, 'current')]);
     },
     loadSessions: () => db.getAll('sessions'),
     async saveSession(session) {
-      await db.put('sessions', session);
+      const tx = db.transaction('sessions', 'readwrite');
+      await commit(tx, [tx.store.put(session)]);
     },
     async loadSettings() {
       return normalizeSettings(await db.get('settings', 'current'));
     },
     async saveSettings(settings) {
-      await db.put('settings', settings, 'current');
+      const tx = db.transaction('settings', 'readwrite');
+      await commit(tx, [tx.store.put(settings, 'current')]);
     },
     async loadStatistics() {
       const all: unknown[] = await db.getAll('statistics');
@@ -122,7 +139,8 @@ export async function openStore(name = DB_NAME): Promise<Store> {
       return all.filter(isPuzzleAttempt);
     },
     async addPuzzleAttempt(attempt) {
-      await db.add('puzzles', attempt);
+      const tx = db.transaction('puzzles', 'readwrite');
+      await commit(tx, [tx.store.add(attempt)]);
     },
     async loadGames() {
       const all: unknown[] = await db.getAll('games');
@@ -130,13 +148,44 @@ export async function openStore(name = DB_NAME): Promise<Store> {
     },
     async saveGames(games) {
       const tx = db.transaction('games', 'readwrite');
-      await Promise.all([...games.map((g) => tx.store.put(g)), tx.done]);
+      await commit(tx, games.map((g) => tx.store.put(g)));
     },
     async deleteGames() {
       await db.clear('games');
     },
+    async readUserData() {
+      const tx = db.transaction(['attempts', 'sessions', 'puzzles', 'games']);
+      return readable(await Promise.all([tx.objectStore('attempts').getAll(), tx.objectStore('sessions').getAll(), tx.objectStore('puzzles').getAll(), tx.objectStore('games').getAll()]));
+    },
+    async restore(backup, settings) {
+      const tx = db.transaction(['attempts', 'sessions', 'puzzles', 'games', 'settings'], 'readwrite');
+      // Compared in the same transaction, so that nothing written in the meantime is replaced.
+      const here = readable(await Promise.all([tx.objectStore('attempts').getAll(), tx.objectStore('sessions').getAll(), tx.objectStore('puzzles').getAll(), tx.objectStore('games').getAll()]));
+      const data = additions(here, backup);
+      const work: Promise<unknown>[] = [tx.done];
+      try {
+        for (const a of data.attempts) work.push(tx.objectStore('attempts').put(a));
+        for (const s of data.sessions) work.push(tx.objectStore('sessions').put(s));
+        for (const a of data.puzzleAttempts) work.push(tx.objectStore('puzzles').put(a));
+        for (const g of data.games) work.push(tx.objectStore('games').put(g));
+        if (settings) work.push(tx.objectStore('settings').put(settings, 'current'));
+      } catch (e) {
+        // An entry that cannot be stored would otherwise leave the earlier ones behind.
+        tx.abort();
+        await Promise.allSettled(work);
+        throw e;
+      }
+      await Promise.all(work);
+    },
   };
 }
+
+const readable = ([attempts, sessions, puzzles, games]: [unknown[], unknown[], unknown[], unknown[]]): UserData => ({
+  attempts: attempts.filter(isAttempt),
+  sessions: sessions.filter(isSessionRecord),
+  puzzleAttempts: puzzles.filter(isPuzzleAttempt),
+  games: games.filter(isGame),
+});
 
 /** Used when IndexedDB is unavailable, so that training still works. */
 export function memoryStore(): Store {
@@ -147,6 +196,7 @@ export function memoryStore(): Store {
   const games = new Map<string, Game>();
   let account: Account | null = null;
   let settings = DEFAULT_SETTINGS;
+  const read = (): UserData => ({ attempts: [...attempts], sessions: [...sessions.values()], puzzleAttempts: [...puzzles], games: [...games.values()] });
   return {
     persistent: false,
     loadAttempts: async () => ({ attempts: [...attempts], damaged: 0 }),
@@ -166,5 +216,14 @@ export function memoryStore(): Store {
     loadGames: async () => [...games.values()],
     saveGames: async (list) => list.forEach((g) => games.set(g.id, g)),
     deleteGames: async () => games.clear(),
+    readUserData: async () => read(),
+    restore: async (backup, next) => {
+      const data = additions(read(), backup);
+      attempts.push(...data.attempts);
+      data.sessions.forEach((s) => sessions.set(s.id, s));
+      puzzles.push(...data.puzzleAttempts);
+      data.games.forEach((g) => games.set(g.id, g));
+      if (next) settings = next;
+    },
   };
 }

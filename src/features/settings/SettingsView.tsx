@@ -1,6 +1,7 @@
 import licenseUrl from 'stockfish/Copying.txt?url';
 import { useId } from 'react';
 import type { RepertoireGraph } from '../../repertoire/types';
+import { BackupSettings, type BackupActions } from './BackupSettings';
 import { OpponentSettings } from '../opponent/OpponentSettings';
 import type { Lichess } from '../opponent/useLichess';
 import { DEFAULT_SETTINGS, LIMITS, normalizeSettings, type Settings } from '../../settings/settings';
@@ -10,10 +11,12 @@ interface Props {
   graph: RepertoireGraph;
   lichess: Lichess;
   now: number;
+  clock: () => number;
+  backup: BackupActions;
   onChange: (settings: Settings) => void;
 }
 
-export function SettingsView({ settings: s, graph, lichess, now, onChange }: Props) {
+export function SettingsView({ settings: s, graph, lichess, now, clock, backup, onChange }: Props) {
   const set = (patch: Partial<Settings>) => onChange(normalizeSettings({ ...s, ...patch }));
 
   // At least one part has to stay switched on.
@@ -104,8 +107,9 @@ export function SettingsView({ settings: s, graph, lichess, now, onChange }: Pro
         </label>
       </fieldset>
 
+      <BackupSettings settings={s} now={clock} actions={backup} />
+
       <button onClick={() => onChange({ ...DEFAULT_SETTINGS, names: s.names })}>Reset to defaults</button>
-      <p className="hint">Settings and progress are stored only in this browser. They are not copied to your other devices.</p>
       <p className="hint">Evaluations by <a href="https://stockfishchess.org" target="_blank" rel="noreferrer">Stockfish</a> 19 (<a href={licenseUrl} target="_blank" rel="noreferrer">GPL 3 license</a>, <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noreferrer">source code</a>).</p>
     </main>
   );

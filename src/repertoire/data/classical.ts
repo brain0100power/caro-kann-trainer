@@ -407,6 +407,90 @@ export const classical: VariationSpec = {
       why: 'The bishop comes out before ...e6, as usual. With an extra pawn, Black is happy to trade pieces.',
       themes: ['Light-squared bishop', 'Accepting a gambit'],
     },
+    {
+      id: 'cla-bd2-qe2',
+      after: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3 e6 Bd2 Ngf6 Qe2',
+      play: 'Be7',
+      also: [
+        { move: 'c5', note: 'The break at once is also good.' },
+        { move: 'Qb6', note: 'Active, and prepares ...c5.' },
+      ],
+      why: 'Completes development and prepares to castle. The break ...c5 follows later.',
+      themes: ['Development'],
+    },
+    {
+      id: 'cla-kb1-qe2',
+      after: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3 e6 Bd2 Ngf6 O-O-O Be7 Kb1 O-O Qe2',
+      play: 'c5',
+      also: [
+        { move: 'Qb6', note: 'Connects the rooks and supports ...c5.' },
+      ],
+      why: 'The thematic break. The kings stand on opposite wings, so Black opens lines before White can start an attack. After dxc5 take back with the bishop: ...Nxc5 runs into Bxh6, which also opens the d-file against your queen.',
+      themes: ['...c5 break', 'Opposite-side castling'],
+    },
+    {
+      id: 'cla-qa5-bb4-a3',
+      after: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Nf3 Nd7 h5 Bh7 Bd3 Bxd3 Qxd3 e6 Bf4 Qa5+ Bd2 Bb4 a3',
+      play: 'Bxd2+',
+      why: 'The a3-pawn attacks the bishop. The exchange on d2 leaves White with one attacking piece less, and ...Ngf6 follows.',
+      mistakes: [
+        { move: 'Be7', note: 'Opens the diagonal: the bishop on d2 takes the queen on a5.' },
+      ],
+      themes: ['Exchanging pieces'],
+    },
+    {
+      id: 'cla-h4-n1e2',
+      after: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 N1e2',
+      play: 'e6',
+      also: [
+        { move: 'Nf6', note: 'Natural development, just as good.' },
+        { move: 'Bh7', note: 'Moves the bishop away before it is attacked.' },
+      ],
+      why: 'White wants to attack the g6-bishop with Nf4. It can retreat to h7, so Black develops calmly.',
+      themes: ['Light-squared bishop', 'Development'],
+    },
+    {
+      id: 'cla-h4-bc4',
+      after: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 h4 h6 Bc4',
+      play: 'e6',
+      also: [
+        { move: 'Nd7', note: 'Also normal: the knight supports ...Ngf6.' },
+        { move: 'Nf6', note: 'Natural development.' },
+      ],
+      why: 'Blunts the bishop on c4 and opens the way for the f8-bishop.',
+      themes: ['Development'],
+    },
+    {
+      id: 'cla-f4',
+      after: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 f4',
+      play: 'e6',
+      also: [
+        { move: 'Nf6', note: 'Develops. If f5, then ...Bxf5 Nxf5 ...Qa5+ wins the piece back.' },
+      ],
+      why: 'White wants to trap the g6-bishop with f5. The e6-pawn guards that square.',
+      themes: ['Light-squared bishop'],
+    },
+    {
+      id: 'cla-c3',
+      after: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 c3',
+      play: 'Nd7',
+      also: [
+        { move: 'Nf6', note: 'Natural development.' },
+        { move: 'e6', note: 'Opens the f8-bishop first.' },
+      ],
+      why: 'The usual setup: the knight controls e5 and supports ...Ngf6.',
+      themes: ['Development'],
+    },
+    {
+      id: 'cla-nf3-be2',
+      after: 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Ng3 Bg6 Nf3 Nd7 Be2',
+      play: 'e6',
+      also: [
+        { move: 'Ngf6', note: 'The same setup in another order.' },
+      ],
+      why: 'White develops quietly, so Black does the same: ...Ngf6, ...Be7 and castling follow.',
+      themes: ['Development'],
+    },
   ],
   transpositions: [
     'e4 c6 d4 d5 Nd2 dxe4 Nxe4',

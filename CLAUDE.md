@@ -5,7 +5,7 @@ Start with `docs/STATUS.md`; milestones are in `docs/ROADMAP.md`, reasons in `do
 
 ## Architecture
 
-Static client-side app: React, strict TypeScript, Vite. No backend, accounts, tracking or runtime LLM.
+Static client-side app: React, strict TypeScript, Vite. No backend, accounts, tracking or runtime LLM. Published by CI on GitHub Pages under `/caro-kann-trainer/`.
 
 - `src/chess/`: position identity and move helpers around chess.js
 - `src/repertoire/`: authored data (`data/*.ts`), graph builder with validation, move judgment
@@ -16,7 +16,7 @@ Static client-side app: React, strict TypeScript, Vite. No backend, accounts, tr
 - `src/games/`: PGN, import from chess.com and Lichess, comparison with the repertoire
 - `src/middlegame/`: starting positions, computer opponent
 - `src/training/`: exercise rules, attempts, session flow, rewards (pure functions)
-- `src/settings/`, `src/storage/`: validated settings; IndexedDB store with an in-memory fallback
+- `src/settings/`, `src/storage/`: validated settings; IndexedDB store with an in-memory fallback; backup files
 - `src/components/`, `src/features/<mode>/`: UI only
 - `scripts/`: repertoire verification, Stockfish evaluation, exercise generation
 
@@ -46,6 +46,8 @@ TypeScript stays on 6.0.x until typescript-eslint supports 7.
 - Results of Punish and of own-game exercises are stored apart and never influence scheduling or repertoire statistics.
 - Attempts are append-only. Repeats and skips never count in statistics.
 - Database changes get a new version block in `src/storage/store.ts`; never edit a released one.
+- Data in a backup file is untrusted: check every entry in `src/storage/backup.ts`. New kinds of user data belong in the backup; raise its format when older versions would misread it.
+- The content security policy in `vite.config.ts` lists every site the app may contact.
 - Scheduling state is derived from attempts and never stored. Same-day looks never lengthen an interval.
 - Move frequencies in `frequency.ts` are editorial estimates; label them as such, and never mix them with game statistics without saying so.
 - The Lichess token is a secret: never log, export or display it. Tests never contact Lichess or chess.com.

@@ -720,6 +720,61 @@ export const advance: VariationSpec = {
       why: 'The bishop has left b2 unprotected. The queen attacks it and prepares ...c5.',
       themes: ['Pressure on b2', '...c5 break'],
     },
+    {
+      id: 'adv-tal-bd3-ne2',
+      after: 'e4 c6 d4 d5 e5 Bf5 h4 h5 Bd3 Bxd3 Qxd3 Qa5+ Nd2 e6 Ne2',
+      play: 'Ne7',
+      also: [
+        { move: 'c5', note: 'Attacks d4 at once.' },
+        { move: 'Qa6', note: 'Offers to trade queens on the light squares.' },
+      ],
+      why: 'The knight heads for f5, a strong square now that the light-squared bishops are gone. Then ...Nd7 and ...c5 follow.',
+      themes: ['Knight on f5', 'Light squares'],
+    },
+    {
+      id: 'adv-nc3-g5',
+      after: 'e4 c6 d4 d5 e5 Bf5 Nc3 e6 g4 Bg6 Nge2 c5 h4 h5 Nf4 Bh7 g5',
+      play: 'cxd4',
+      why: 'Strikes back in the centre at once: the pawn attacks the c3-knight, so White has no time to collect the h5-pawn in peace.',
+      mistakes: [
+        { move: 'Nc6', note: 'White simply takes on h5 with the queen, and Black has too little for the pawn.' },
+      ],
+      themes: ['Counterattack in the centre'],
+    },
+    {
+      id: 'adv-short-be3-nc3',
+      after: 'e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5 Be3 cxd4 Nxd4 Ne7 Nc3',
+      play: 'a6',
+      also: [
+        { move: 'Bg6', note: 'Steps back before White attacks the bishop with g4 or takes it with the d4-knight.' },
+      ],
+      why: 'Takes the b5-square from both white knights. Otherwise a knight on b5 would aim at d6.',
+      themes: ['Prophylaxis'],
+    },
+    {
+      id: 'adv-short-castle-c4',
+      after: 'e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5 Be3 cxd4 Nxd4 Ne7 O-O Nbc6 c4',
+      play: 'Nxd4',
+      also: [
+        { move: 'dxc4', note: 'Takes at once. White gets some play for the pawn with Qa4.' },
+      ],
+      why: 'Exchanges a pair of knights and then takes the pawn: 10.Bxd4 dxc4. White has to win it back.',
+      themes: ['Opening the centre'],
+    },
+    {
+      id: 'adv-short-be2-c4',
+      after: 'e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5 c4',
+      play: 'dxc4',
+      why: 'White opens the centre early. Taking gives Black the d5-square for a knight.',
+      themes: ['Opening the centre', 'Knight on d5'],
+    },
+    {
+      id: 'adv-nf3-nbd2',
+      after: 'e4 c6 d4 d5 e5 Bf5 Nf3 e6 Nbd2',
+      play: 'c5',
+      why: 'The usual break against d4. The knight on d2 puts no pressure on d5, so Black can strike at once.',
+      themes: ['...c5 break', 'Pawn chain'],
+    },
   ],
   transpositions: [
     'e4 c6 d4 d5 e5 Bf5 Nf3 e6 Be2 c5 c3 Nc6 O-O',

@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { replayLine, sideToMove, type PlayedMove } from '../../chess/position';
 import { GameBoard, MoveList } from '../../components/GameBoard';
+import { MoveInput } from '../../components/MoveInput';
 import { useArrowKeys, type Replay } from '../../components/replay';
 import { pieceSound, type PieceSound } from '../../components/sound';
 import { useBalance } from '../../components/useBalance';
@@ -97,6 +98,8 @@ export function LearnView({ graph, statistics, source, initialLine, initialOrien
         </p>
 
         <MoveList replay={replay} />
+
+        <MoveInput fen={node.fen} disabled={false} onMove={onMove} />
 
         <div role="status">
           {feedback?.key === node.key && <MoveFeedback feedback={feedback} blackToMove={blackToMove} />}

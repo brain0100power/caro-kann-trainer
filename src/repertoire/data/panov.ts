@@ -270,6 +270,38 @@ export const panov: VariationSpec = {
       why: 'Supports d5 and opens the f8-bishop. The plan is ...Be7, castling and ...b6 against c5.',
       themes: ['...b6 break', 'Undermining a chain'],
     },
+    {
+      id: 'pan-nf3-bd2',
+      after: 'e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 e6 Nf3 Bb4 Bd2',
+      play: 'O-O',
+      also: [
+        { move: 'Nc6', note: 'Develops and attacks d4.' },
+        { move: 'dxc4', note: 'Leaves White with an isolated pawn on d4 after Bxc4.' },
+      ],
+      why: 'White has ended the pin on the c3-knight. Black castles and decides about the centre later.',
+      themes: ['Development', 'King safety'],
+    },
+    {
+      id: 'pan-nc3-a3',
+      after: 'e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 e6 a3',
+      play: 'Be7',
+      why: 'White spends a move to keep the bishop away from b4. Black develops it to e7 and castles.',
+      themes: ['Development', 'King safety'],
+    },
+    {
+      id: 'pan-bd3-qe2',
+      after: 'e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 e6 Nf3 Bb4 Bd3 dxc4 Bxc4 O-O O-O b6 Qe2',
+      play: 'Bb7',
+      why: 'The bishop controls d5, the square in front of the isolated pawn.',
+      themes: ['Isolated queen\'s pawn', 'Long diagonal'],
+    },
+    {
+      id: 'pan-bd3-re1',
+      after: 'e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nc3 e6 Nf3 Bb4 Bd3 dxc4 Bxc4 O-O O-O b6 Re1',
+      play: 'Bb7',
+      why: 'The bishop goes to the long diagonal and helps to stop the advance d5.',
+      themes: ['Isolated queen\'s pawn', 'Long diagonal'],
+    },
   ],
   transpositions: [
     'e4 c6 d4 d5 exd5 cxd5 c4 Nf6 Nf3 e6 Nc3',

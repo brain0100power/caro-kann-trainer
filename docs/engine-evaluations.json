@@ -1,7 +1,7 @@
 {
  "engine": "Stockfish 19 (npm stockfish 19.0.2, single-threaded WASM)",
  "nodes": 400000,
- "repertoire": "2.0.0",
+ "repertoire": "2.1.0",
  "positions": [
   {
    "id": "sid-e4",
@@ -4103,6 +4103,334 @@
       ]
      },
      "loss": 8
+    }
+   ]
+  },
+  {
+   "id": "sid-c4-nf3-bc4",
+   "fen": "rnbqkb1r/pp3ppp/4p3/3n4/2B5/2N2N2/PP1P1PPP/R1BQK2R b KQkq -",
+   "best": {
+    "move": "Bd6",
+    "score": {
+     "cp": -19,
+     "depth": 19,
+     "pv": [
+      "f8d6",
+      "e1g1",
+      "e8g8",
+      "c4b3",
+      "b8c6",
+      "f1e1",
+      "b7b6",
+      "d2d4"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Be7",
+     "role": "play",
+     "score": {
+      "cp": -18,
+      "depth": 21,
+      "pv": [
+       "f8e7",
+       "e1g1",
+       "e8g8",
+       "c4b3",
+       "e7f6",
+       "d2d4",
+       "b8c6",
+       "f1e1"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Nc6",
+     "role": "also",
+     "score": {
+      "cp": -21,
+      "depth": 19,
+      "pv": [
+       "b8c6",
+       "e1g1",
+       "f8d6",
+       "f1e1",
+       "e8g8",
+       "d2d4",
+       "h7h6",
+       "c1d2"
+      ]
+     },
+     "loss": 3
+    },
+    {
+     "move": "Bd6",
+     "role": "also",
+     "score": {
+      "cp": -19,
+      "depth": 19,
+      "pv": [
+       "f8d6",
+       "e1g1",
+       "e8g8",
+       "c4b3",
+       "b8c6",
+       "f1e1",
+       "b7b6",
+       "d2d4"
+      ]
+     },
+     "loss": 1
+    }
+   ]
+  },
+  {
+   "id": "sid-c4-bc4",
+   "fen": "rnbqkb1r/pp2pppp/8/3n4/2B5/2N5/PP1P1PPP/R1BQK1NR b KQkq -",
+   "best": {
+    "move": "Nb6",
+    "score": {
+     "cp": 8,
+     "depth": 23,
+     "pv": [
+      "d5b6",
+      "c4b3",
+      "b8c6",
+      "g1f3",
+      "c8f5",
+      "d2d4",
+      "e7e6",
+      "e1g1"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Nb6",
+     "role": "play",
+     "score": {
+      "cp": 8,
+      "depth": 23,
+      "pv": [
+       "d5b6",
+       "c4b3",
+       "b8c6",
+       "g1f3",
+       "c8f5",
+       "d2d4",
+       "e7e6",
+       "e1g1"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "e6",
+     "role": "also",
+     "score": {
+      "cp": -19,
+      "depth": 19,
+      "pv": [
+       "e7e6",
+       "g1f3",
+       "f8d6",
+       "e1g1",
+       "e8g8",
+       "c4b3",
+       "b8c6",
+       "d2d4"
+      ]
+     },
+     "loss": 27
+    }
+   ]
+  },
+  {
+   "id": "sid-nc3-qe2",
+   "fen": "rnbqkbnr/pp2pppp/2p5/3p4/4P3/2N5/PPPPQPPP/R1B1KBNR b KQkq -",
+   "best": {
+    "move": "d4",
+    "score": {
+     "cp": 44,
+     "depth": 19,
+     "pv": [
+      "d5d4",
+      "c3b1",
+      "e7e5",
+      "d2d3",
+      "c6c5",
+      "b1d2",
+      "b8c6",
+      "g2g3"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "d4",
+     "role": "play",
+     "score": {
+      "cp": 44,
+      "depth": 19,
+      "pv": [
+       "d5d4",
+       "c3b1",
+       "e7e5",
+       "d2d3",
+       "c6c5",
+       "b1d2",
+       "b8c6",
+       "g2g3"
+      ]
+     },
+     "loss": 0
+    }
+   ]
+  },
+  {
+   "id": "sid-d3-be2",
+   "fen": "rnbqk1nr/pp3ppp/2pb4/3pp3/4P3/3P1N2/PPPNBPPP/R1BQK2R b KQkq -",
+   "best": {
+    "move": "Bc7",
+    "score": {
+     "cp": 16,
+     "depth": 19,
+     "pv": [
+      "d6c7",
+      "d3d4",
+      "e5d4",
+      "e4d5",
+      "g8f6",
+      "e1g1",
+      "c6d5",
+      "f3d4"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Ne7",
+     "role": "play",
+     "score": {
+      "cp": 2,
+      "depth": 21,
+      "pv": [
+       "g8e7",
+       "d3d4",
+       "e5d4",
+       "f3d4",
+       "e8g8",
+       "e1g1",
+       "f8e8",
+       "c2c4"
+      ]
+     },
+     "loss": 14
+    }
+   ]
+  },
+  {
+   "id": "sid-d3-qe2",
+   "fen": "rnbqk1nr/pp3ppp/2pb4/3pp3/4P3/3P1N2/PPPNQPPP/R1B1KB1R b KQkq -",
+   "best": {
+    "move": "Nf6",
+    "score": {
+     "cp": 30,
+     "depth": 19,
+     "pv": [
+      "g8f6",
+      "d3d4",
+      "e5d4",
+      "e4d5",
+      "d6e7",
+      "d5c6",
+      "b8c6",
+      "e2d1"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Nf6",
+     "role": "play",
+     "score": {
+      "cp": 30,
+      "depth": 19,
+      "pv": [
+       "g8f6",
+       "d3d4",
+       "e5d4",
+       "e4d5",
+       "d6e7",
+       "d5c6",
+       "b8c6",
+       "e2d1"
+      ]
+     },
+     "loss": 0
+    }
+   ]
+  },
+  {
+   "id": "sid-nf3-e5-oo",
+   "fen": "rn1qkbnr/pp3ppp/2p1p3/3pP3/6b1/5N2/PPPPBPPP/RNBQ1RK1 b kq -",
+   "best": {
+    "move": "c5",
+    "score": {
+     "cp": -31,
+     "depth": 19,
+     "pv": [
+      "c6c5",
+      "c2c4",
+      "d5c4",
+      "h2h3",
+      "g4h5",
+      "b1a3",
+      "g8e7",
+      "a3c4"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "c5",
+     "role": "play",
+     "score": {
+      "cp": -31,
+      "depth": 19,
+      "pv": [
+       "c6c5",
+       "c2c4",
+       "d5c4",
+       "h2h3",
+       "g4h5",
+       "b1a3",
+       "g8e7",
+       "a3c4"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Ne7",
+     "role": "also",
+     "score": {
+      "cp": -31,
+      "depth": 18,
+      "pv": [
+       "g8e7",
+       "d2d4",
+       "c6c5",
+       "d4c5",
+       "b8c6",
+       "c2c4",
+       "d5c4",
+       "d1a4"
+      ]
+     },
+     "loss": 0
     }
    ]
   },
@@ -9192,6 +9520,353 @@
    ]
   },
   {
+   "id": "adv-tal-bd3-ne2",
+   "fen": "rn2kbnr/pp3pp1/2p1p3/q2pP2p/3P3P/3Q4/PPPNNPP1/R1B1K2R b KQkq -",
+   "best": {
+    "move": "c5",
+    "score": {
+     "cp": -26,
+     "depth": 18,
+     "pv": [
+      "c6c5",
+      "c2c4",
+      "c5d4",
+      "d3b3",
+      "b8d7",
+      "c4d5",
+      "a5d5",
+      "b3d5"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Ne7",
+     "role": "play",
+     "score": {
+      "cp": -20,
+      "depth": 17,
+      "pv": [
+       "g8e7",
+       "b2b4",
+       "a5a6",
+       "d3b3",
+       "e7f5",
+       "c2c3",
+       "a6b6",
+       "a2a4"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "c5",
+     "role": "also",
+     "score": {
+      "cp": -26,
+      "depth": 18,
+      "pv": [
+       "c6c5",
+       "c2c4",
+       "c5d4",
+       "d3b3",
+       "b8d7",
+       "c4d5",
+       "a5d5",
+       "b3d5"
+      ]
+     },
+     "loss": 6
+    },
+    {
+     "move": "Qa6",
+     "role": "also",
+     "score": {
+      "cp": -33,
+      "depth": 18,
+      "pv": [
+       "a5a6",
+       "c2c4",
+       "g8h6",
+       "b2b3",
+       "c6c5",
+       "e1g1",
+       "b8c6",
+       "d2f3"
+      ]
+     },
+     "loss": 13
+    }
+   ]
+  },
+  {
+   "id": "adv-nc3-g5",
+   "fen": "rn1qkbnr/pp3ppb/4p3/2ppP1Pp/3P1N1P/2N5/PPP2P2/R1BQKB1R b KQkq -",
+   "best": {
+    "move": "cxd4",
+    "score": {
+     "cp": 11,
+     "depth": 17,
+     "pv": [
+      "c5d4",
+      "c3b5",
+      "h7e4",
+      "f2f3",
+      "e4f5",
+      "b5d4",
+      "g8e7",
+      "d4f5"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "cxd4",
+     "role": "play",
+     "score": {
+      "cp": 11,
+      "depth": 17,
+      "pv": [
+       "c5d4",
+       "c3b5",
+       "h7e4",
+       "f2f3",
+       "e4f5",
+       "b5d4",
+       "g8e7",
+       "d4f5"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Nc6",
+     "role": "mistake",
+     "score": {
+      "cp": -79,
+      "depth": 17,
+      "pv": [
+       "b8c6",
+       "d1h5",
+       "c5d4",
+       "c3b5",
+       "d8b8",
+       "g5g6",
+       "f7g6",
+       "h5e2"
+      ]
+     },
+     "loss": 90
+    }
+   ]
+  },
+  {
+   "id": "adv-short-be3-nc3",
+   "fen": "rn1qkb1r/pp2nppp/4p3/3pPb2/3N4/2N1B3/PPP1BPPP/R2QK2R b KQkq -",
+   "best": {
+    "move": "Bg6",
+    "score": {
+     "cp": -18,
+     "depth": 17,
+     "pv": [
+      "f5g6",
+      "f2f4",
+      "b8c6",
+      "c3b5",
+      "e7f5",
+      "d4f5",
+      "g6f5",
+      "c2c4"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "a6",
+     "role": "play",
+     "score": {
+      "cp": -34,
+      "depth": 18,
+      "pv": [
+       "a7a6",
+       "e1g1",
+       "b8c6",
+       "c3a4",
+       "c6d4",
+       "e3d4",
+       "e7c6",
+       "d4b6"
+      ]
+     },
+     "loss": 16
+    },
+    {
+     "move": "Bg6",
+     "role": "also",
+     "score": {
+      "cp": -18,
+      "depth": 17,
+      "pv": [
+       "f5g6",
+       "f2f4",
+       "b8c6",
+       "c3b5",
+       "e7f5",
+       "d4f5",
+       "g6f5",
+       "c2c4"
+      ]
+     },
+     "loss": 0
+    }
+   ]
+  },
+  {
+   "id": "adv-short-castle-c4",
+   "fen": "r2qkb1r/pp2nppp/2n1p3/3pPb2/2PN4/4B3/PP2BPPP/RN1Q1RK1 b kq -",
+   "best": {
+    "move": "Nxd4",
+    "score": {
+     "cp": 16,
+     "depth": 19,
+     "pv": [
+      "c6d4",
+      "e3d4",
+      "d5c4",
+      "d1a4",
+      "e7c6",
+      "e2f3",
+      "d8d7",
+      "f3c6"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Nxd4",
+     "role": "play",
+     "score": {
+      "cp": 16,
+      "depth": 19,
+      "pv": [
+       "c6d4",
+       "e3d4",
+       "d5c4",
+       "d1a4",
+       "e7c6",
+       "e2f3",
+       "d8d7",
+       "f3c6"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "dxc4",
+     "role": "also",
+     "score": {
+      "cp": -4,
+      "depth": 19,
+      "pv": [
+       "d5c4",
+       "d1a4",
+       "f5d3",
+       "b1c3",
+       "d3e2",
+       "c3e2",
+       "d8d7",
+       "a1d1"
+      ]
+     },
+     "loss": 20
+    }
+   ]
+  },
+  {
+   "id": "adv-short-be2-c4",
+   "fen": "rn1qkbnr/pp3ppp/4p3/2ppPb2/2PP4/5N2/PP2BPPP/RNBQK2R b KQkq -",
+   "best": {
+    "move": "dxc4",
+    "score": {
+     "cp": 11,
+     "depth": 17,
+     "pv": [
+      "d5c4",
+      "c1e3",
+      "b8c6",
+      "e1g1",
+      "c5d4",
+      "f3d4",
+      "c6d4",
+      "e3d4"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "dxc4",
+     "role": "play",
+     "score": {
+      "cp": 11,
+      "depth": 17,
+      "pv": [
+       "d5c4",
+       "c1e3",
+       "b8c6",
+       "e1g1",
+       "c5d4",
+       "f3d4",
+       "c6d4",
+       "e3d4"
+      ]
+     },
+     "loss": 0
+    }
+   ]
+  },
+  {
+   "id": "adv-nf3-nbd2",
+   "fen": "rn1qkbnr/pp3ppp/2p1p3/3pPb2/3P4/5N2/PPPN1PPP/R1BQKB1R b KQkq -",
+   "best": {
+    "move": "c5",
+    "score": {
+     "cp": -14,
+     "depth": 19,
+     "pv": [
+      "c6c5",
+      "c2c3",
+      "b8c6",
+      "f1b5",
+      "d8b6",
+      "b5a4",
+      "b6a6",
+      "d4c5"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "c5",
+     "role": "play",
+     "score": {
+      "cp": -14,
+      "depth": 19,
+      "pv": [
+       "c6c5",
+       "c2c3",
+       "b8c6",
+       "f1b5",
+       "d8b6",
+       "b5a4",
+       "b6a6",
+       "d4c5"
+      ]
+     },
+     "loss": 0
+    }
+   ]
+  },
+  {
    "id": "cla-root",
    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/3PP3/2N5/PPP2PPP/R1BQKBNR b KQkq -",
    "best": {
@@ -12028,6 +12703,570 @@
    ]
   },
   {
+   "id": "cla-bd2-qe2",
+   "fen": "r2qkb1r/pp1n1pp1/2p1pn1p/7P/3P4/5NN1/PPPBQPP1/R3K2R b KQkq -",
+   "best": {
+    "move": "Be7",
+    "score": {
+     "cp": -7,
+     "depth": 18,
+     "pv": [
+      "f8e7",
+      "g3e4",
+      "f6e4",
+      "e2e4",
+      "d7f6",
+      "e4e2",
+      "d8b6",
+      "e1c1"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Be7",
+     "role": "play",
+     "score": {
+      "cp": -7,
+      "depth": 18,
+      "pv": [
+       "f8e7",
+       "g3e4",
+       "f6e4",
+       "e2e4",
+       "d7f6",
+       "e4e2",
+       "d8b6",
+       "e1c1"
+      ]
+     },
+     "loss": 6
+    },
+    {
+     "move": "c5",
+     "role": "also",
+     "score": {
+      "cp": -1,
+      "depth": 18,
+      "pv": [
+       "c6c5",
+       "g3f5",
+       "d8b6",
+       "e1g1",
+       "b6b2",
+       "d2f4",
+       "f6d5",
+       "f5d6"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Qb6",
+     "role": "also",
+     "score": {
+      "cp": -19,
+      "depth": 20,
+      "pv": [
+       "d8b6",
+       "e1c1",
+       "c6c5",
+       "h1h4",
+       "f8e7",
+       "d4c5",
+       "d7c5",
+       "d2e3"
+      ]
+     },
+     "loss": 18
+    }
+   ]
+  },
+  {
+   "id": "cla-kb1-qe2",
+   "fen": "r2q1rk1/pp1nbpp1/2p1pn1p/7P/3P4/5NN1/PPPBQPP1/1K1R3R b - -",
+   "best": {
+    "move": "Qb6",
+    "score": {
+     "cp": 2,
+     "depth": 20,
+     "pv": [
+      "d8b6",
+      "f3e5",
+      "f8d8",
+      "d2c1",
+      "a7a5",
+      "h1e1",
+      "b6a6",
+      "e2a6"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "c5",
+     "role": "play",
+     "score": {
+      "cp": 0,
+      "depth": 18,
+      "pv": [
+       "c6c5",
+       "d4c5",
+       "a8c8",
+       "d2c3",
+       "d8c7",
+       "g3f5",
+       "e7c5",
+       "f5g7"
+      ]
+     },
+     "loss": 2
+    },
+    {
+     "move": "Qb6",
+     "role": "also",
+     "score": {
+      "cp": 2,
+      "depth": 20,
+      "pv": [
+       "d8b6",
+       "f3e5",
+       "f8d8",
+       "d2c1",
+       "a7a5",
+       "h1e1",
+       "b6a6",
+       "e2a6"
+      ]
+     },
+     "loss": 0
+    }
+   ]
+  },
+  {
+   "id": "cla-qa5-bb4-a3",
+   "fen": "r3k1nr/pp1n1pp1/2p1p2p/q6P/1b1P4/P2Q1NN1/1PPB1PP1/R3K2R b KQkq -",
+   "best": {
+    "move": "Bxd2+",
+    "score": {
+     "cp": -7,
+     "depth": 21,
+     "pv": [
+      "b4d2",
+      "f3d2",
+      "g8f6",
+      "e1c1",
+      "a8d8",
+      "c1b1",
+      "a5c7",
+      "g3e4"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Bxd2+",
+     "role": "play",
+     "score": {
+      "cp": -7,
+      "depth": 21,
+      "pv": [
+       "b4d2",
+       "f3d2",
+       "g8f6",
+       "e1c1",
+       "a8d8",
+       "c1b1",
+       "a5c7",
+       "g3e4"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Be7",
+     "role": "mistake",
+     "score": {
+      "cp": -934,
+      "depth": 15,
+      "pv": [
+       "b4e7",
+       "d2a5",
+       "g8f6",
+       "e1d1",
+       "f6g4",
+       "d3f1",
+       "e6e5",
+       "a5b4"
+      ]
+     },
+     "loss": 927
+    }
+   ]
+  },
+  {
+   "id": "cla-h4-n1e2",
+   "fen": "rn1qkbnr/pp2ppp1/2p3bp/8/3P3P/6N1/PPP1NPP1/R1BQKB1R b KQkq -",
+   "best": {
+    "move": "Nf6",
+    "score": {
+     "cp": -5,
+     "depth": 19,
+     "pv": [
+      "g8f6",
+      "e2f4",
+      "g6h7",
+      "c2c3",
+      "e7e6",
+      "g3h5",
+      "b8d7",
+      "f1d3"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "e6",
+     "role": "play",
+     "score": {
+      "cp": -17,
+      "depth": 19,
+      "pv": [
+       "e7e6",
+       "e2f4",
+       "g6h7",
+       "c2c3",
+       "g8f6",
+       "f1d3",
+       "h7d3",
+       "f4d3"
+      ]
+     },
+     "loss": 12
+    },
+    {
+     "move": "Nf6",
+     "role": "also",
+     "score": {
+      "cp": -5,
+      "depth": 19,
+      "pv": [
+       "g8f6",
+       "e2f4",
+       "g6h7",
+       "c2c3",
+       "e7e6",
+       "g3h5",
+       "b8d7",
+       "f1d3"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Bh7",
+     "role": "also",
+     "score": {
+      "cp": -8,
+      "depth": 20,
+      "pv": [
+       "g6h7",
+       "e2f4",
+       "e7e6",
+       "c2c3",
+       "b8d7",
+       "f1d3",
+       "h7d3",
+       "f4d3"
+      ]
+     },
+     "loss": 3
+    }
+   ]
+  },
+  {
+   "id": "cla-h4-bc4",
+   "fen": "rn1qkbnr/pp2ppp1/2p3bp/8/2BP3P/6N1/PPP2PP1/R1BQK1NR b KQkq -",
+   "best": {
+    "move": "e6",
+    "score": {
+     "cp": -3,
+     "depth": 20,
+     "pv": [
+      "e7e6",
+      "g1f3",
+      "f8d6",
+      "d1e2",
+      "b8d7",
+      "e1g1",
+      "d6c7",
+      "b2b3"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "e6",
+     "role": "play",
+     "score": {
+      "cp": -3,
+      "depth": 20,
+      "pv": [
+       "e7e6",
+       "g1f3",
+       "f8d6",
+       "d1e2",
+       "b8d7",
+       "e1g1",
+       "d6c7",
+       "b2b3"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Nd7",
+     "role": "also",
+     "score": {
+      "cp": -6,
+      "depth": 20,
+      "pv": [
+       "b8d7",
+       "g1h3",
+       "e7e6",
+       "h3f4",
+       "g6h7",
+       "c2c3",
+       "g8f6",
+       "f4h5"
+      ]
+     },
+     "loss": 3
+    },
+    {
+     "move": "Nf6",
+     "role": "also",
+     "score": {
+      "cp": -3,
+      "depth": 20,
+      "pv": [
+       "g8f6",
+       "g1f3",
+       "b8d7",
+       "d1e2",
+       "e7e6",
+       "e1g1",
+       "f8e7",
+       "f3e5"
+      ]
+     },
+     "loss": 0
+    }
+   ]
+  },
+  {
+   "id": "cla-f4",
+   "fen": "rn1qkbnr/pp2pppp/2p3b1/8/3P1P2/6N1/PPP3PP/R1BQKBNR b KQkq -",
+   "best": {
+    "move": "e6",
+    "score": {
+     "cp": -7,
+     "depth": 19,
+     "pv": [
+      "e7e6",
+      "g1f3",
+      "b8d7",
+      "h2h4",
+      "h7h5",
+      "f1d3",
+      "g6d3",
+      "d1d3"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "e6",
+     "role": "play",
+     "score": {
+      "cp": -7,
+      "depth": 19,
+      "pv": [
+       "e7e6",
+       "g1f3",
+       "b8d7",
+       "h2h4",
+       "h7h5",
+       "f1d3",
+       "g6d3",
+       "d1d3"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Nf6",
+     "role": "also",
+     "score": {
+      "cp": -12,
+      "depth": 20,
+      "pv": [
+       "g8f6",
+       "g1f3",
+       "e7e6",
+       "f1d3",
+       "c6c5",
+       "e1g1",
+       "f8e7",
+       "f4f5"
+      ]
+     },
+     "loss": 5
+    }
+   ]
+  },
+  {
+   "id": "cla-c3",
+   "fen": "rn1qkbnr/pp2pppp/2p3b1/8/3P4/2P3N1/PP3PPP/R1BQKBNR b KQkq -",
+   "best": {
+    "move": "Nd7",
+    "score": {
+     "cp": -11,
+     "depth": 19,
+     "pv": [
+      "b8d7",
+      "g1h3",
+      "g8f6",
+      "f1c4",
+      "e7e6",
+      "h3f4",
+      "f8d6",
+      "d1f3"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Nd7",
+     "role": "play",
+     "score": {
+      "cp": -11,
+      "depth": 19,
+      "pv": [
+       "b8d7",
+       "g1h3",
+       "g8f6",
+       "f1c4",
+       "e7e6",
+       "h3f4",
+       "f8d6",
+       "d1f3"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Nf6",
+     "role": "also",
+     "score": {
+      "cp": -17,
+      "depth": 18,
+      "pv": [
+       "g8f6",
+       "g1e2",
+       "b8d7",
+       "h2h4",
+       "h7h6",
+       "e2f4",
+       "g6h7",
+       "f1c4"
+      ]
+     },
+     "loss": 6
+    },
+    {
+     "move": "e6",
+     "role": "also",
+     "score": {
+      "cp": -21,
+      "depth": 18,
+      "pv": [
+       "e7e6",
+       "g1e2",
+       "b8d7",
+       "e2f4",
+       "d8h4",
+       "f1e2",
+       "f8d6",
+       "g3h5"
+      ]
+     },
+     "loss": 10
+    }
+   ]
+  },
+  {
+   "id": "cla-nf3-be2",
+   "fen": "r2qkbnr/pp1npppp/2p3b1/8/3P4/5NN1/PPP1BPPP/R1BQK2R b KQkq -",
+   "best": {
+    "move": "e6",
+    "score": {
+     "cp": -2,
+     "depth": 19,
+     "pv": [
+      "e7e6",
+      "c1f4",
+      "g8f6",
+      "e1g1",
+      "d8b6",
+      "f3h4",
+      "f6d5",
+      "f4c1"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "e6",
+     "role": "play",
+     "score": {
+      "cp": -2,
+      "depth": 19,
+      "pv": [
+       "e7e6",
+       "c1f4",
+       "g8f6",
+       "e1g1",
+       "d8b6",
+       "f3h4",
+       "f6d5",
+       "f4c1"
+      ]
+     },
+     "loss": 6
+    },
+    {
+     "move": "Ngf6",
+     "role": "also",
+     "score": {
+      "cp": 4,
+      "depth": 21,
+      "pv": [
+       "g8f6",
+       "e1g1",
+       "e7e6",
+       "c1f4",
+       "f8e7",
+       "c2c4",
+       "e8g8",
+       "d1d2"
+      ]
+     },
+     "loss": 0
+    }
+   ]
+  },
+  {
    "id": "exc-root",
    "fen": "rnbqkbnr/pp2pppp/2p5/3P4/3P4/8/PPP2PPP/RNBQKBNR b KQkq -",
    "best": {
@@ -13991,6 +15230,269 @@
    ]
   },
   {
+   "id": "exc-bd3-bg5",
+   "fen": "r1bqkb1r/pp2pppp/2n2n2/3p2B1/3P4/2PB4/PP3PPP/RN1QK1NR b KQkq -",
+   "best": {
+    "move": "Bg4",
+    "score": {
+     "cp": -1,
+     "depth": 18,
+     "pv": [
+      "c8g4",
+      "g1e2",
+      "e7e6",
+      "d1c2",
+      "f8d6",
+      "h2h3",
+      "g4h5",
+      "e2f4"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Bg4",
+     "role": "play",
+     "score": {
+      "cp": -1,
+      "depth": 18,
+      "pv": [
+       "c8g4",
+       "g1e2",
+       "e7e6",
+       "d1c2",
+       "f8d6",
+       "h2h3",
+       "g4h5",
+       "e2f4"
+      ]
+     },
+     "loss": 8
+    },
+    {
+     "move": "Qb6",
+     "role": "also",
+     "score": {
+      "cp": 7,
+      "depth": 20,
+      "pv": [
+       "d8b6",
+       "d1b3",
+       "e7e5",
+       "g1e2",
+       "h7h6",
+       "g5f6",
+       "g7f6",
+       "b3b6"
+      ]
+     },
+     "loss": 0
+    }
+   ]
+  },
+  {
+   "id": "exc-bd3-ne2",
+   "fen": "r1bqkb1r/pp2pppp/2n2n2/3p4/3P4/2PB4/PP2NPPP/RNBQK2R b KQkq -",
+   "best": {
+    "move": "e5",
+    "score": {
+     "cp": 12,
+     "depth": 21,
+     "pv": [
+      "e7e5",
+      "d4e5",
+      "c6e5",
+      "e1g1",
+      "f8d6",
+      "d3b5",
+      "e5c6",
+      "h2h3"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "e5",
+     "role": "play",
+     "score": {
+      "cp": 12,
+      "depth": 21,
+      "pv": [
+       "e7e5",
+       "d4e5",
+       "c6e5",
+       "e1g1",
+       "f8d6",
+       "d3b5",
+       "e5c6",
+       "h2h3"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "e6",
+     "role": "also",
+     "score": {
+      "cp": -18,
+      "depth": 21,
+      "pv": [
+       "e7e6",
+       "b1d2",
+       "f8d6",
+       "d2f3",
+       "d8c7",
+       "e1g1",
+       "e8g8",
+       "d1c2"
+      ]
+     },
+     "loss": 30
+    },
+    {
+     "move": "g6",
+     "role": "also",
+     "score": {
+      "cp": -3,
+      "depth": 19,
+      "pv": [
+       "g7g6",
+       "e1g1",
+       "f8g7",
+       "b1d2",
+       "e7e5",
+       "d4e5",
+       "c6e5",
+       "e2d4"
+      ]
+     },
+     "loss": 15
+    }
+   ]
+  },
+  {
+   "id": "exc-nf3-c3-bf4",
+   "fen": "r1bqkb1r/pp2pppp/2n2n2/3p4/3P1B2/2P2N2/PP3PPP/RN1QKB1R b KQkq -",
+   "best": {
+    "move": "Bf5",
+    "score": {
+     "cp": -9,
+     "depth": 18,
+     "pv": [
+      "c8f5",
+      "d1b3",
+      "d8c8",
+      "f3h4",
+      "f5d7",
+      "f1d3",
+      "f6h5",
+      "f4e3"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Bf5",
+     "role": "play",
+     "score": {
+      "cp": -9,
+      "depth": 18,
+      "pv": [
+       "c8f5",
+       "d1b3",
+       "d8c8",
+       "f3h4",
+       "f5d7",
+       "f1d3",
+       "f6h5",
+       "f4e3"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "e6",
+     "role": "also",
+     "score": {
+      "cp": -32,
+      "depth": 19,
+      "pv": [
+       "e7e6",
+       "b1d2",
+       "f6h5",
+       "f4e3",
+       "d8c7",
+       "f3e5",
+       "g7g6",
+       "f1e2"
+      ]
+     },
+     "loss": 23
+    }
+   ]
+  },
+  {
+   "id": "exc-nf3-c4",
+   "fen": "r1bqkbnr/pp2pppp/2n5/3p4/2PP4/5N2/PP3PPP/RNBQKB1R b KQkq -",
+   "best": {
+    "move": "Nf6",
+    "score": {
+     "cp": -17,
+     "depth": 19,
+     "pv": [
+      "g8f6",
+      "b1c3",
+      "c8g4",
+      "c4d5",
+      "f6d5",
+      "d1b3",
+      "g4f3",
+      "g2f3"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Nf6",
+     "role": "play",
+     "score": {
+      "cp": -17,
+      "depth": 19,
+      "pv": [
+       "g8f6",
+       "b1c3",
+       "c8g4",
+       "c4d5",
+       "f6d5",
+       "d1b3",
+       "g4f3",
+       "g2f3"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Bg4",
+     "role": "also",
+     "score": {
+      "cp": -25,
+      "depth": 18,
+      "pv": [
+       "c8g4",
+       "c4d5",
+       "d8d5",
+       "f1e2",
+       "e7e6",
+       "b1c3",
+       "d5d7",
+       "e1g1"
+      ]
+     },
+     "loss": 8
+    }
+   ]
+  },
+  {
    "id": "pan-root",
    "fen": "rnbqkbnr/pp2pppp/8/3p4/2PP4/8/PP3PPP/RNBQKBNR b KQkq -",
    "best": {
@@ -15911,6 +17413,212 @@
    ]
   },
   {
+   "id": "pan-nf3-bd2",
+   "fen": "rnbqk2r/pp3ppp/4pn2/3p4/1bPP4/2N2N2/PP1B1PPP/R2QKB1R b KQkq -",
+   "best": {
+    "move": "O-O",
+    "score": {
+     "cp": 17,
+     "depth": 21,
+     "pv": [
+      "e8g8",
+      "c4d5",
+      "e6d5",
+      "f1e2",
+      "h7h6",
+      "e1g1",
+      "b8c6",
+      "h2h3"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "O-O",
+     "role": "play",
+     "score": {
+      "cp": 17,
+      "depth": 21,
+      "pv": [
+       "e8g8",
+       "c4d5",
+       "e6d5",
+       "f1e2",
+       "h7h6",
+       "e1g1",
+       "b8c6",
+       "h2h3"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Nc6",
+     "role": "also",
+     "score": {
+      "cp": -16,
+      "depth": 18,
+      "pv": [
+       "b8c6",
+       "c4c5",
+       "e8g8",
+       "f1b5",
+       "f6e4",
+       "e1g1",
+       "b4c3",
+       "d2c3"
+      ]
+     },
+     "loss": 33
+    },
+    {
+     "move": "dxc4",
+     "role": "also",
+     "score": {
+      "cp": -19,
+      "depth": 20,
+      "pv": [
+       "d5c4",
+       "f1c4",
+       "e8g8",
+       "e1g1",
+       "b7b6",
+       "a1c1",
+       "c8b7",
+       "d2g5"
+      ]
+     },
+     "loss": 36
+    }
+   ]
+  },
+  {
+   "id": "pan-nc3-a3",
+   "fen": "rnbqkb1r/pp3ppp/4pn2/3p4/2PP4/P1N5/1P3PPP/R1BQKBNR b KQkq -",
+   "best": {
+    "move": "Be7",
+    "score": {
+     "cp": -7,
+     "depth": 19,
+     "pv": [
+      "f8e7",
+      "g1f3",
+      "e8g8",
+      "c4c5",
+      "b7b6",
+      "c5b6",
+      "d8b6",
+      "c3a4"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Be7",
+     "role": "play",
+     "score": {
+      "cp": -7,
+      "depth": 19,
+      "pv": [
+       "f8e7",
+       "g1f3",
+       "e8g8",
+       "c4c5",
+       "b7b6",
+       "c5b6",
+       "d8b6",
+       "c3a4"
+      ]
+     },
+     "loss": 0
+    }
+   ]
+  },
+  {
+   "id": "pan-bd3-qe2",
+   "fen": "rnbq1rk1/p4ppp/1p2pn2/8/1bBP4/2N2N2/PP2QPPP/R1B2RK1 b - -",
+   "best": {
+    "move": "Bb7",
+    "score": {
+     "cp": -4,
+     "depth": 18,
+     "pv": [
+      "c8b7",
+      "c1g5",
+      "b4c3",
+      "b2c3",
+      "b8d7",
+      "f3e5",
+      "a8c8",
+      "f1d1"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Bb7",
+     "role": "play",
+     "score": {
+      "cp": -4,
+      "depth": 18,
+      "pv": [
+       "c8b7",
+       "c1g5",
+       "b4c3",
+       "b2c3",
+       "b8d7",
+       "f3e5",
+       "a8c8",
+       "f1d1"
+      ]
+     },
+     "loss": 0
+    }
+   ]
+  },
+  {
+   "id": "pan-bd3-re1",
+   "fen": "rnbq1rk1/p4ppp/1p2pn2/8/1bBP4/2N2N2/PP3PPP/R1BQR1K1 b - -",
+   "best": {
+    "move": "Bb7",
+    "score": {
+     "cp": 7,
+     "depth": 18,
+     "pv": [
+      "c8b7",
+      "c1g5",
+      "b8c6",
+      "a2a3",
+      "b4c3",
+      "b2c3",
+      "h7h6",
+      "g5h4"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Bb7",
+     "role": "play",
+     "score": {
+      "cp": 7,
+      "depth": 18,
+      "pv": [
+       "c8b7",
+       "c1g5",
+       "b8c6",
+       "a2a3",
+       "b4c3",
+       "b2c3",
+       "h7h6",
+       "g5h4"
+      ]
+     },
+     "loss": 0
+    }
+   ]
+  },
+  {
    "id": "fan-root",
    "fen": "rnbqkbnr/pp2pppp/2p5/3p4/3PP3/5P2/PPP3PP/RNBQKBNR b KQkq -",
    "best": {
@@ -16944,6 +18652,128 @@
       ]
      },
      "loss": 41
+    }
+   ]
+  },
+  {
+   "id": "fan-bf4-ne2",
+   "fen": "rnbqk2r/pp2nppp/2p1p3/3p4/1b1PPB2/2N2P2/PPP1N1PP/R2QKB1R b KQkq -",
+   "best": {
+    "move": "dxe4",
+    "score": {
+     "cp": -6,
+     "depth": 20,
+     "pv": [
+      "d5e4",
+      "f3e4",
+      "e7g6",
+      "f4g3",
+      "e6e5",
+      "d4e5",
+      "e8g8",
+      "d1d8"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "O-O",
+     "role": "play",
+     "score": {
+      "cp": 0,
+      "depth": 20,
+      "pv": [
+       "e8g8",
+       "a2a3",
+       "b4a5",
+       "h2h4",
+       "b8d7",
+       "h4h5",
+       "h7h6",
+       "d1d2"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Ng6",
+     "role": "also",
+     "score": {
+      "cp": -1,
+      "depth": 20,
+      "pv": [
+       "e7g6",
+       "f4g3",
+       "b8d7",
+       "h2h4",
+       "h7h5",
+       "a2a3",
+       "b4e7",
+       "d1d2"
+      ]
+     },
+     "loss": 1
+    },
+    {
+     "move": "dxe4",
+     "role": "also",
+     "score": {
+      "cp": -6,
+      "depth": 20,
+      "pv": [
+       "d5e4",
+       "f3e4",
+       "e7g6",
+       "f4g3",
+       "e6e5",
+       "d4e5",
+       "e8g8",
+       "d1d8"
+      ]
+     },
+     "loss": 6
+    }
+   ]
+  },
+  {
+   "id": "fan-nc3-qd3",
+   "fen": "rnbqk1nr/pp3ppp/2p1p3/3p4/1b1PP3/2NQ1P2/PPP3PP/R1B1KBNR b KQkq -",
+   "best": {
+    "move": "Ne7",
+    "score": {
+     "cp": 14,
+     "depth": 17,
+     "pv": [
+      "g8e7",
+      "a2a3",
+      "b4a5",
+      "h2h4",
+      "b8d7",
+      "c1e3",
+      "b7b5",
+      "g2g4"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Ne7",
+     "role": "play",
+     "score": {
+      "cp": 14,
+      "depth": 17,
+      "pv": [
+       "g8e7",
+       "a2a3",
+       "b4a5",
+       "h2h4",
+       "b8d7",
+       "c1e3",
+       "b7b5",
+       "g2g4"
+      ]
+     },
+     "loss": 0
     }
    ]
   },
@@ -18556,6 +20386,311 @@
       ]
      },
      "loss": 29
+    }
+   ]
+  },
+  {
+   "id": "tkn-d3-a3",
+   "fen": "rn1qkb1r/pp3ppp/2p1pn2/3p4/4P3/P1NP1Q1P/1PP2PP1/R1B1KB1R b KQkq -",
+   "best": {
+    "move": "Nbd7",
+    "score": {
+     "cp": -2,
+     "depth": 18,
+     "pv": [
+      "b8d7",
+      "f1e2",
+      "d8b6",
+      "f3g3",
+      "a7a6",
+      "e1g1",
+      "h7h5",
+      "f1e1"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Nbd7",
+     "role": "play",
+     "score": {
+      "cp": -2,
+      "depth": 18,
+      "pv": [
+       "b8d7",
+       "f1e2",
+       "d8b6",
+       "f3g3",
+       "a7a6",
+       "e1g1",
+       "h7h5",
+       "f1e1"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Be7",
+     "role": "also",
+     "score": {
+      "cp": -23,
+      "depth": 18,
+      "pv": [
+       "f8e7",
+       "g2g3",
+       "d8a5",
+       "c1d2",
+       "a5b6",
+       "b2b3",
+       "b8d7",
+       "f1g2"
+      ]
+     },
+     "loss": 21
+    },
+    {
+     "move": "Bc5",
+     "role": "also",
+     "score": {
+      "cp": -11,
+      "depth": 18,
+      "pv": [
+       "f8c5",
+       "g2g3",
+       "e8g8",
+       "f1g2",
+       "f8e8",
+       "h3h4",
+       "a7a5",
+       "e1g1"
+      ]
+     },
+     "loss": 9
+    }
+   ]
+  },
+  {
+   "id": "tkn-qxf3-a3",
+   "fen": "rn1qkbnr/pp3ppp/2p1p3/3p4/4P3/P1N2Q1P/1PPP1PP1/R1B1KB1R b KQkq -",
+   "best": {
+    "move": "Nf6",
+    "score": {
+     "cp": -13,
+     "depth": 19,
+     "pv": [
+      "g8f6",
+      "d2d4",
+      "d5e4",
+      "f3e3",
+      "d8a5",
+      "c1d2",
+      "f8b4",
+      "c3e4"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Nf6",
+     "role": "play",
+     "score": {
+      "cp": -13,
+      "depth": 19,
+      "pv": [
+       "g8f6",
+       "d2d4",
+       "d5e4",
+       "f3e3",
+       "d8a5",
+       "c1d2",
+       "f8b4",
+       "c3e4"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Nd7",
+     "role": "also",
+     "score": {
+      "cp": -23,
+      "depth": 19,
+      "pv": [
+       "b8d7",
+       "d2d4",
+       "d8b6",
+       "e4d5",
+       "c6d5",
+       "f1d3",
+       "f8d6",
+       "c1f4"
+      ]
+     },
+     "loss": 10
+    }
+   ]
+  },
+  {
+   "id": "tkn-qxf3-qg3",
+   "fen": "rn1qkbnr/pp3ppp/2p1p3/3p4/4P3/2N3QP/PPPP1PP1/R1B1KB1R b KQkq -",
+   "best": {
+    "move": "Nf6",
+    "score": {
+     "cp": -12,
+     "depth": 17,
+     "pv": [
+      "g8f6",
+      "d2d3",
+      "h7h5",
+      "f1e2",
+      "h5h4",
+      "g3g5",
+      "b8d7",
+      "e1g1"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Nf6",
+     "role": "play",
+     "score": {
+      "cp": -12,
+      "depth": 17,
+      "pv": [
+       "g8f6",
+       "d2d3",
+       "h7h5",
+       "f1e2",
+       "h5h4",
+       "g3g5",
+       "b8d7",
+       "e1g1"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Ne7",
+     "role": "also",
+     "score": {
+      "cp": -18,
+      "depth": 17,
+      "pv": [
+       "g8e7",
+       "f1e2",
+       "h7h5",
+       "e1g1",
+       "d5d4",
+       "c3b1",
+       "h5h4",
+       "g3g5"
+      ]
+     },
+     "loss": 6
+    }
+   ]
+  },
+  {
+   "id": "tkn-d3-qg3",
+   "fen": "rn1qkb1r/pp3ppp/2p1pn2/3p4/4P3/2NP2QP/PPP2PP1/R1B1KB1R b KQkq -",
+   "best": {
+    "move": "h5",
+    "score": {
+     "cp": -8,
+     "depth": 18,
+     "pv": [
+      "h7h5",
+      "f1e2",
+      "h5h4",
+      "g3f4",
+      "d5d4",
+      "c3b1",
+      "g7g5",
+      "f4e5"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "Nbd7",
+     "role": "play",
+     "score": {
+      "cp": -19,
+      "depth": 19,
+      "pv": [
+       "b8d7",
+       "f1e2",
+       "h7h5",
+       "e1g1",
+       "h5h4",
+       "g3g5",
+       "g7g6",
+       "a2a4"
+      ]
+     },
+     "loss": 11
+    }
+   ]
+  },
+  {
+   "id": "tkn-d3-g4",
+   "fen": "rn1qkb1r/pp3ppp/2p1pn2/3p4/4P1P1/2NP1Q1P/PPP2P2/R1B1KB1R b KQkq -",
+   "best": {
+    "move": "d4",
+    "score": {
+     "cp": 11,
+     "depth": 19,
+     "pv": [
+      "d5d4",
+      "c3e2",
+      "f6d7",
+      "f3g3",
+      "c6c5",
+      "h3h4",
+      "b8c6",
+      "f1g2"
+     ]
+    }
+   },
+   "moves": [
+    {
+     "move": "d4",
+     "role": "play",
+     "score": {
+      "cp": 11,
+      "depth": 19,
+      "pv": [
+       "d5d4",
+       "c3e2",
+       "f6d7",
+       "f3g3",
+       "c6c5",
+       "h3h4",
+       "b8c6",
+       "f1g2"
+      ]
+     },
+     "loss": 0
+    },
+    {
+     "move": "Bb4",
+     "role": "also",
+     "score": {
+      "cp": -6,
+      "depth": 18,
+      "pv": [
+       "f8b4",
+       "a2a3",
+       "b4c3",
+       "b2c3",
+       "d8a5",
+       "c1d2",
+       "d5e4",
+       "d3e4"
+      ]
+     },
+     "loss": 17
     }
    ]
   }

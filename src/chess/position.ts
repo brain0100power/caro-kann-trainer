@@ -11,6 +11,9 @@ export function positionKey(fen: string): string {
   return new Chess(fen).fen().split(' ').slice(0, 4).join(' ');
 }
 
+/** The same for a FEN that chess.js has written, without calculating. */
+export const keyOf = (fen: string): string => fen.split(' ').slice(0, 4).join(' ');
+
 export function sideToMove(fen: string): 'w' | 'b' {
   return fen.split(' ')[1] === 'b' ? 'b' : 'w';
 }
@@ -52,6 +55,18 @@ export function replayLine(line: readonly string[]): ReplayPosition[] {
     positions.push({ fen: move.fen, move });
   }
   return positions;
+}
+
+/** All pieces in words, for people who cannot see the board. */
+export function describePosition(fen: string): string {
+  const names = { k: 'king', q: 'queen', r: 'rook', b: 'bishop', n: 'knight', p: 'pawn' } as const;
+  const pieces = new Chess(fen).board().flat().filter((p) => p !== null);
+  const side = (color: 'w' | 'b') =>
+    Object.entries(names).flatMap(([type, name]) => {
+      const squares = pieces.filter((p) => p.color === color && p.type === type).map((p) => p.square).sort();
+      return squares.length === 0 ? [] : [`${name}${squares.length > 1 ? 's' : ''} ${squares.join(' ')}`];
+    }).join(', ');
+  return `White: ${side('w')}. Black: ${side('b')}. ${sideToMove(fen) === 'w' ? 'White' : 'Black'} to move.`;
 }
 
 export function legalTargets(fen: string, square: string): string[] {

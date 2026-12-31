@@ -6,6 +6,8 @@ import { identify, parsePgn, playersIn, splitPgn, type Game, type RawGame } from
 import { findMistakes, isOneOf, openGameMisses, reviewGame, selectGames } from '../../src/games/review';
 import { buildGraph } from '../../src/repertoire/graph';
 import { repertoireSpec } from '../../src/repertoire/index';
+import { DEFAULT_SETTINGS } from '../../src/settings/settings';
+import { readBackup, writeBackup } from '../../src/storage/backup';
 import { attempt } from '../helpers';
 
 const graph = buildGraph(repertoireSpec);
@@ -178,6 +180,10 @@ describe('mistakes after the opening', () => {
     expect(found.exercises).toHaveLength(1);
     expect(found.exercises[0]).toMatchObject({ mistake: 'Bg5', steps: [{ accept: ['e6'] }], cost: 200, own: { played: 'h6', opponent: 'Alpha' } });
     expect(found.exercises[0]!.line).toEqual(moves('e4 c6 d4 d5 a3 dxe4 Nc3 Nf6'));
+    // The result survives a backup.
+    const checked = { ...g, ...found };
+    const text = writeBackup({ attempts: [], sessions: [], puzzleAttempts: [], games: [checked] }, DEFAULT_SETTINGS, 1);
+    expect(readBackup(text)).toMatchObject({ games: [checked], unreadable: 0, uncheckedGames: 0 });
   });
 
   it('are listed without an exercise when many moves were good', async () => {

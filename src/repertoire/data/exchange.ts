@@ -282,6 +282,47 @@ export const exchange: VariationSpec = {
       why: 'On d3 the bishop blocks the queen\'s protection of d4. The pawn is free.',
       themes: ['Undefended pawn'],
     },
+    {
+      id: 'exc-bd3-bg5',
+      after: 'e4 c6 d4 d5 exd5 cxd5 Bd3 Nc6 c3 Nf6 Bg5',
+      play: 'Bg4',
+      also: [
+        { move: 'Qb6', note: 'Attacks b2, which the bishop has left unprotected.' },
+      ],
+      why: 'The bishop comes out before ...e6 and attacks the queen on d1. White has to react.',
+      themes: ['Light-squared bishop', 'Development'],
+    },
+    {
+      id: 'exc-bd3-ne2',
+      after: 'e4 c6 d4 d5 exd5 cxd5 Bd3 Nc6 c3 Nf6 Ne2',
+      play: 'e5',
+      also: [
+        { move: 'e6', note: 'Solid: develops the f8-bishop to d6.' },
+        { move: 'g6', note: 'Develops the bishop to g7.' },
+      ],
+      why: 'A knight on f3 would control e5, the knight on e2 does not. So Black can open the centre at once. After dxe5 Nxe5 the d5-pawn is isolated, but the black pieces are active.',
+      themes: ['Opening the centre'],
+    },
+    {
+      id: 'exc-nf3-c3-bf4',
+      after: 'e4 c6 d4 d5 exd5 cxd5 Nf3 Nc6 c3 Nf6 Bf4',
+      play: 'Bf5',
+      also: [
+        { move: 'e6', note: 'Solid, but the light-squared bishop stays behind the pawns.' },
+      ],
+      why: 'White has no bishop on d3 yet, so f5 is free for the light-squared bishop. If Qb3, then ...Qc8 protects b7.',
+      themes: ['Light-squared bishop'],
+    },
+    {
+      id: 'exc-nf3-c4',
+      after: 'e4 c6 d4 d5 exd5 cxd5 Nf3 Nc6 c4',
+      play: 'Nf6',
+      also: [
+        { move: 'Bg4', note: 'Puts pressure on the f3-knight, which protects d4.' },
+      ],
+      why: 'Protects d5 and develops. The game now resembles the Panov Attack.',
+      themes: ['Development'],
+    },
   ],
   transpositions: [
     'e4 c6 d4 d5 exd5 cxd5 Nf3 Nc6 c3 Nf6 Bd3',

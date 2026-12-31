@@ -2,18 +2,20 @@
 
 Updated: 2026-12-31
 
-- **Milestone:** 5 (Games and middlegames) complete, together with five features the owner asked for: material difference, balance by Stockfish, sounds for moves, captures and checks, stepping back through a game, and the Punish mode. Milestone 6 not started.
-- **Works:** daily training with FSRS scheduling, simulated games, Punish, middlegames against Stockfish, import of own games (chess.com, Lichess, PGN file) with comparison and mistake search, mistake sessions, drills, Learn mode, progress page, settings; data in IndexedDB (database version 4). Rules: `LEARNING.md`.
-- **Repertoire:** version 2.0.0 with 295 positions to answer. Every other legal move in them has a Stockfish rating.
-- **Punish:** 1394 generated exercises from 793 positions, estimated ratings from below 1000 to above 2000. A sample of 58 was searched again with 1.5 million nodes: all solutions confirmed.
-- **Checks:** type checking, linting, repertoire check, 300 unit tests, 93 end-to-end tests (desktop and mobile Chromium, 1 skipped: dragging on mobile) and production build pass locally on Windows with Node 26.15.1. The browser tests also pass when limited to two processor cores.
-- **Not checked for real:** the Lichess sign-in, statistics of Lichess players and the Lichess game import need the owner's account. chess.com answered automated requests with a challenge; whether it answers the owner's browser is open. Automated tests use stand-ins for both sites.
-- **Review:** chess-expert read the 14 middlegame texts (9 findings, corrected). training-qa reviewed import, planning, Punish and storage (2 high, 3 medium, 5 low findings, all corrected). The corrections are covered by tests in part and were not reviewed again.
-- **Limits:** difficulty of Punish exercises and strength of the computer are approximate. A running session, Punish series or middlegame is not resumed after a reload; results are saved. `useGames` and the middlegame warnings have only end-to-end coverage or none (warning after a mistake, "Play on").
-- **Known for Milestone 6:** the main script is about 800 kB.
+- **Milestone:** 6 (Release quality) complete. All planned milestones are done.
+- **Works:** daily training with FSRS scheduling, simulated games, Punish, middlegames against Stockfish, import of own games (chess.com, Lichess, PGN file) with comparison and mistake search, mistake sessions, drills, Learn mode, progress page, settings, backup and restore; data in IndexedDB (database version 4). Rules: `LEARNING.md`.
+- **Repertoire:** version 2.1.0 with 330 positions to answer. Every other legal move in them has a Stockfish rating. 7.4% of master games after 1.e4 c6 leave it at a White move without an answer (before: 14.6%); see `REPERTOIRE.md`.
+- **Punish:** 1527 generated exercises from 862 positions, estimated ratings from below 1000 to above 2000.
+- **Checks:** type checking, linting, repertoire check, 316 unit tests, 105 end-to-end tests (desktop and mobile Chromium, 1 skipped: dragging on mobile) and production build pass locally on Windows with Node 26.15.1. The browser tests also pass when limited to two processor cores. They include an automated accessibility check (axe) of every tab and an answered exercise in both themes.
+- **Start-up:** about 0.2 s on the development computer and 0.9 s with a processor slowed down four times (before: 0.3 s and 1.4-1.7 s).
+- **Deployment:** the CI job is ready but skipped until the owner enables GitHub Pages (README). It has therefore never run.
+- **Checked by the owner:** importing from chess.com works in a normal browser.
+- **Not checked for real:** the Lichess sign-in, statistics of Lichess players and the Lichess game import need the owner's account. Automated tests use stand-ins.
+- **Review:** chess-expert read the 35 new positions (8 texts corrected). training-qa reviewed backup and restore (1 critical, 1 high, 2 medium, 3 low findings, all corrected and mostly covered by new tests). The corrections were not reviewed again.
+- **Limits:** difficulty of Punish exercises and strength of the computer are approximate. A running session, Punish series or middlegame is not resumed after a reload; results are saved. No test with a real screen reader. Progress is not synchronized between devices.
 - **Defects:** none known.
 - **Blocking:** nothing.
 
 ## Next task
 
-Milestone 6. Start with backup and restore of the data and with loading time, then accessibility, final reviews and the GitHub Pages deployment, which the owner has to enable.
+The owner enables GitHub Pages and moves the progress from `localhost` with a backup. Afterwards, ideas are in `REPERTOIRE.md` under possible extensions.

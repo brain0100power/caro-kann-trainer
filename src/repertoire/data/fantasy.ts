@@ -159,6 +159,24 @@ export const fantasy: VariationSpec = {
       tactics: ['After fxe4 Qh4+ the queen also attacks e4.'],
       themes: ['Weakened kingside', 'Pressure on e4'],
     },
+    {
+      id: 'fan-bf4-ne2',
+      after: 'e4 c6 d4 d5 f3 e6 Nc3 Bb4 Bf4 Ne7 Ne2',
+      play: 'O-O',
+      also: [
+        { move: 'Ng6', note: 'Gains time on the f4-bishop.' },
+        { move: 'dxe4', note: 'Opens the centre first.' },
+      ],
+      why: 'Black brings the king to safety before the centre opens.',
+      themes: ['King safety'],
+    },
+    {
+      id: 'fan-nc3-qd3',
+      after: 'e4 c6 d4 d5 f3 e6 Nc3 Bb4 Qd3',
+      play: 'Ne7',
+      why: 'The usual setup: the knight supports d5, and Black is ready to castle.',
+      themes: ['Development'],
+    },
   ],
   transpositions: [
     'e4 c6 f3 d5 d4',

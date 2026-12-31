@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import knownMoves from 'virtual:known-moves';
+import { remember } from './chess/known-moves';
 import balanceData from './repertoire/balances.json';
 import { knownBalances, type BalanceData } from './engine/balance';
 import { GamesView } from './features/games/GamesView';
@@ -32,8 +34,9 @@ import { withoutFuture, type Attempt } from './training/attempts';
 import { hasEvidence, lookUp, showAnswer, type Outcome } from './training/exercise';
 import { isFinished, startSession, stopSession, toAttempt, type Session } from './training/session';
 
-const graph = buildGraph(repertoireSpec, engineMoves.positions as unknown as Record<string, EngineMoves>);
-const balances = knownBalances(graph, balanceData as unknown as BalanceData);
+const { play } = remember(knownMoves);
+const graph = buildGraph(repertoireSpec, engineMoves.positions as unknown as Record<string, EngineMoves>, play);
+const balances = knownBalances(graph, balanceData as unknown as BalanceData, play);
 const sourceKey = sourceKeys();
 /** Loaded when the first Punish session starts. */
 const loadPuzzles = async (): Promise<Puzzle[]> => ((await import('./punish/puzzles.json')).default.puzzles as unknown as PackedPuzzle[]).map(unpack);
@@ -64,11 +67,20 @@ export interface InitialData {
   account: Account | null;
   puzzleAttempts: PuzzleAttempt[];
   games: Game[];
+  restored: boolean;
   /** How a sign-in ended, if the page was opened by returning from Lichess. */
   login: LoginResult['kind'];
 }
 
-export function App({ store, initial, env }: { store: Store; initial: InitialData; env: Environment }) {
+interface Props {
+  store: Store;
+  initial: InitialData;
+  env: Environment;
+  /** Loads everything from the store and starts again. */
+  onRestored: () => Promise<void>;
+}
+
+export function App({ store, initial, env, onRestored }: Props) {
   const tab = useSyncExternalStore(subscribeHash, readTab);
   const [attempts, setAttempts] = useState(() => withoutFuture(initial.attempts, env.now()));
   const [future] = useState(initial.attempts.length - attempts.length);
@@ -218,6 +230,7 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
         </nav>
       </header>
 
+      {initial.restored && <p className="banner" role="status">The backup was restored.</p>}
       {!store.persistent && <p className="banner" role="alert">This browser does not allow storage. You can train, but progress is lost when you close the page.</p>}
       {saveFailed && <p className="banner" role="alert">The last change could not be saved. Reload the page before you continue, or progress may be lost.</p>}
       {initial.damaged > 0 && <p className="banner">{initial.damaged} stored {initial.damaged === 1 ? 'result was' : 'results were'} unreadable and ignored.</p>}
@@ -294,7 +307,24 @@ export function App({ store, initial, env }: { store: Store; initial: InitialDat
           graph={graph}
           lichess={lichess}
           now={planInput.now}
+          clock={env.now}
           onChange={changeSettings}
+          backup={{
+            read: () => store.readUserData(),
+            restore: async (data, next) => {
+              // If this fails, training simply goes on.
+              await store.restore(data, next);
+              // The app starts again, so everything that is still running has to end.
+              stop();
+              games.cancelImport();
+              games.cancelCheck();
+              lichess.cancel();
+              await onRestored().catch((e: unknown) => {
+                console.error('The restored data could not be loaded', e);
+                window.location.reload();
+              });
+            },
+          }}
         />
       )}
     </>

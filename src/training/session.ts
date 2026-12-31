@@ -35,7 +35,14 @@ export interface SessionRecord {
   mode?: SessionMode;
 }
 
-export type SessionMode = 'daily' | 'mistakes' | 'drill' | 'simulation' | 'games';
+const MODES = ['daily', 'mistakes', 'drill', 'simulation', 'games'] as const;
+export type SessionMode = (typeof MODES)[number];
+
+export function isSessionRecord(value: unknown): value is SessionRecord {
+  const s = value as Partial<SessionRecord> | null;
+  const isNumber = (v: unknown) => typeof v === 'number' && Number.isFinite(v);
+  return typeof s === 'object' && s !== null && typeof s.id === 'string' && isNumber(s.startedAt) && (s.finishedAt === null || isNumber(s.finishedAt)) && isNumber(s.planned) && (s.mode === undefined || MODES.includes(s.mode));
+}
 
 /** Longer pauses are treated as breaks, not training. */
 export const MAX_STEP_MS = 120_000;

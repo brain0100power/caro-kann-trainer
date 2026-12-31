@@ -63,7 +63,7 @@ export function ProgressView({ input, source, onTrain, onStudy }: Props) {
 
       <History days={s.days} />
 
-      <section aria-labelledby="variations">
+      <section>
         <h3 id="variations">Variations</h3>
         <div className="scroll" tabIndex={0} role="region" aria-labelledby="variations">
           <table>

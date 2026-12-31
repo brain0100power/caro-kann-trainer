@@ -235,6 +235,54 @@ export const twoKnights: VariationSpec = {
       why: 'The usual trade. After Qxf3 the game returns to the main line.',
       themes: ['Piece exchanges', 'Transposition'],
     },
+    {
+      id: 'tkn-d3-a3',
+      after: 'e4 c6 Nc3 d5 Nf3 Bg4 h3 Bxf3 Qxf3 e6 d3 Nf6 a3',
+      play: 'Nbd7',
+      also: [
+        { move: 'Be7', note: 'Develops the bishop first.' },
+        { move: 'Bc5', note: 'An active square for the bishop.' },
+      ],
+      why: 'White keeps the f8-bishop away from b4. Black completes development, and the bishop goes to e7 or c5 instead.',
+      themes: ['Development'],
+    },
+    {
+      id: 'tkn-qxf3-a3',
+      after: 'e4 c6 Nc3 d5 Nf3 Bg4 h3 Bxf3 Qxf3 e6 a3',
+      play: 'Nf6',
+      also: [
+        { move: 'Nd7', note: 'Develops the other knight first.' },
+      ],
+      why: 'Develops and attacks e4. White has spent a move on the edge of the board.',
+      themes: ['Development'],
+    },
+    {
+      id: 'tkn-qxf3-qg3',
+      after: 'e4 c6 Nc3 d5 Nf3 Bg4 h3 Bxf3 Qxf3 e6 Qg3',
+      play: 'Nf6',
+      also: [
+        { move: 'Ne7', note: 'The knight goes to g6, where it blocks the queen\'s view of g7.' },
+      ],
+      why: 'The queen on g3 looks at g7, which the f8-bishop still protects. Black develops and attacks e4.',
+      themes: ['Development'],
+    },
+    {
+      id: 'tkn-d3-qg3',
+      after: 'e4 c6 Nc3 d5 Nf3 Bg4 h3 Bxf3 Qxf3 e6 d3 Nf6 Qg3',
+      play: 'Nbd7',
+      why: 'The f8-bishop has to protect g7 for the moment, so Black develops the other pieces first.',
+      themes: ['Development'],
+    },
+    {
+      id: 'tkn-d3-g4',
+      after: 'e4 c6 Nc3 d5 Nf3 Bg4 h3 Bxf3 Qxf3 e6 d3 Nf6 g4',
+      play: 'd4',
+      also: [
+        { move: 'Bb4', note: 'Pins the c3-knight and increases the pressure on e4.' },
+      ],
+      why: 'A pawn storm on the wing is best met in the centre. The pawn attacks the c3-knight. If White plays g5 at once, do not retreat, but take that knight.',
+      themes: ['Counterattack in the centre', 'Gaining time'],
+    },
   ],
   transpositions: [
     'e4 c6 Nf3 d5 Nc3',

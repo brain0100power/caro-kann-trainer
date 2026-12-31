@@ -1,5 +1,6 @@
 import { Chess } from 'chess.js';
-import { playMove, positionKey, sideToMove } from '../chess/position';
+import type { Play } from '../chess/known-moves';
+import { keyOf, playMove, sideToMove } from '../chess/position';
 import type { RepertoireGraph } from '../repertoire/types';
 import type { Score } from './uci';
 
@@ -24,13 +25,13 @@ export interface BalanceData {
 }
 
 /** Balances that were computed in advance, by position. */
-export function knownBalances(graph: RepertoireGraph, data: BalanceData): Map<string, Balance> {
+export function knownBalances(graph: RepertoireGraph, data: BalanceData, play: Play = playMove): Map<string, Balance> {
   const known = new Map<string, Balance>([[graph.rootKey, { cp: data.start }]]);
   for (const [id, node] of graph.decisionsById) {
     const entry = data.positions[id];
     if (!entry) continue;
     known.set(node.key, { cp: entry[0] });
-    for (const [san, cp] of Object.entries(entry[1])) known.set(positionKey(playMove(node.fen, san)!.fen), { cp });
+    for (const [san, cp] of Object.entries(entry[1])) known.set(keyOf(play(node.fen, san)!.fen), { cp });
   }
   // Positions that Black decides in are the more reliable source when moves transpose.
   for (const [id, node] of graph.decisionsById) if (data.positions[id]) known.set(node.key, { cp: data.positions[id][0] });

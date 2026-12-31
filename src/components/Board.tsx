@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Chessboard } from 'react-chessboard';
-import { legalTargets, playMove, sideToMove, type PlayedMove } from '../chess/position';
+import { describePosition, legalTargets, playMove, sideToMove, type PlayedMove } from '../chess/position';
 
 interface Props {
   fen: string;
@@ -21,6 +21,19 @@ export function Board({ fen, orientation, lastMove, highlight, arrow = false, di
   const selected = !disabled && selection?.fen === fen ? selection.square : null;
   const targets = selected ? legalTargets(fen, selected) : [];
 
+  const description = useMemo(() => describePosition(fen), [fen]);
+  // The board library makes every piece an unnamed button and a stop for the Tab key.
+  // Without the mouse, moves are typed into the field next to the board.
+  const squares = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const board = squares.current!;
+    const skipPieces = () => board.querySelectorAll('[tabindex="0"]').forEach((e) => e.setAttribute('tabindex', '-1'));
+    skipPieces();
+    const observer = new MutationObserver(skipPieces);
+    observer.observe(board, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, []);
+
   const attempt = (from: string, to: string): boolean => {
     const move = playMove(fen, { from, to, promotion: 'q' });
     if (!move) return false;
@@ -37,6 +50,9 @@ export function Board({ fen, orientation, lastMove, highlight, arrow = false, di
   for (const t of targets) squareStyles[t] = { boxShadow: 'inset 0 0 0 4px rgba(60, 130, 200, 0.6)' };
 
   return (
+    <>
+      <p className="visually-hidden" data-testid="position">{description}</p>
+    <div ref={squares} aria-hidden="true">
     <Chessboard
       options={{
         id: 'board',
@@ -61,5 +77,7 @@ export function Board({ fen, orientation, lastMove, highlight, arrow = false, di
         },
       }}
     />
+    </div>
+    </>
   );
 }

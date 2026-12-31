@@ -1,4 +1,5 @@
-import { type PlayedMove, START_FEN, playMove, positionKey, sideToMove } from '../chess/position';
+import { remember, type Play } from '../chess/known-moves';
+import { START_FEN, keyOf, positionKey, sideToMove } from '../chess/position';
 import { describeEngineMove, type EngineMoves } from './engine';
 import type { GraphNode, PositionSpec, RepertoireGraph, RepertoireSpec, VariationId } from './types';
 
@@ -15,35 +16,22 @@ const words = (line: string): string[] => line.split(' ').filter(Boolean);
  * Builds the position graph and validates it. Move orders that reach the same
  * position share one node. Throws a RepertoireError listing every problem.
  */
-export function buildGraph(spec: RepertoireSpec, engine: Readonly<Record<string, EngineMoves>> = {}): RepertoireGraph {
+export function buildGraph(spec: RepertoireSpec, engine: Readonly<Record<string, EngineMoves>> = {}, play: Play = remember().play): RepertoireGraph {
   const problems: string[] = [];
   const nodes = new Map<string, GraphNode>();
   const decisionsById = new Map<string, GraphNode>();
   const rootKey = positionKey(START_FEN);
   nodes.set(rootKey, { key: rootKey, fen: START_FEN, line: [], variation: 'sidelines', edges: [] });
 
-  // Most lines share their first moves. Replaying each of them once makes the app start much faster.
-  const replayed = new Map<string, { played: PlayedMove; key: string } | null>();
-  const replay = (fen: string, san: string) => {
-    const id = `${fen} ${san}`;
-    let result = replayed.get(id);
-    if (result === undefined) {
-      const played = playMove(fen, san);
-      result = played && { played, key: positionKey(played.fen) };
-      replayed.set(id, result);
-    }
-    return result;
-  };
-
   const addLine = (line: string[], variation: VariationId, context: string): GraphNode | null => {
     let node = nodes.get(rootKey)!;
     for (const [i, san] of line.entries()) {
-      const result = replay(node.fen, san);
-      if (!result) {
+      const played = play(node.fen, san);
+      if (!played) {
         problems.push(`${context}: illegal move ${san} (ply ${i + 1})`);
         return null;
       }
-      const { played, key } = result;
+      const key = keyOf(played.fen);
       if (played.san !== san) problems.push(`${context}: write ${played.san} instead of ${san}`);
       if (!node.edges.some((e) => e.uci === played.uci)) {
         node.edges.push({ san: played.san, uci: played.uci, to: key });
@@ -84,7 +72,7 @@ export function buildGraph(spec: RepertoireSpec, engine: Readonly<Record<string,
       const others = [...(p.outside ?? []), ...(p.mistakes ?? [])].map((m) => m.move);
       const listed = [...accepted, ...others];
       for (const san of listed) {
-        const played = replay(node.fen, san)?.played;
+        const played = play(node.fen, san);
         if (!played) problems.push(`${p.id}: illegal move ${san}`);
         else if (played.san !== san) problems.push(`${p.id}: write ${played.san} instead of ${san}`);
       }

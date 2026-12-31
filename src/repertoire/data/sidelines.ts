@@ -597,6 +597,58 @@ export const sidelines: VariationSpec = {
       why: 'An Exchange Variation in which White has used two moves for d4. Develop and attack the pawn.',
       themes: ['Development', 'Pressure on d4'],
     },
+    {
+      id: 'sid-c4-nf3-bc4',
+      after: 'e4 c6 c4 d5 exd5 cxd5 cxd5 Nf6 Nc3 Nxd5 Nf3 e6 Bc4',
+      play: 'Be7',
+      also: [
+        { move: 'Nc6', note: 'Develops and leaves the choice for the f8-bishop open.' },
+        { move: 'Bd6', note: 'A more active square, also fine.' },
+      ],
+      why: 'The e6-pawn protects the knight on d5. Black finishes development and castles.',
+      themes: ['Development'],
+    },
+    {
+      id: 'sid-c4-bc4',
+      after: 'e4 c6 c4 d5 exd5 cxd5 cxd5 Nf6 Nc3 Nxd5 Bc4',
+      play: 'Nb6',
+      also: [
+        { move: 'e6', note: 'Protects the knight and leads to normal development.' },
+      ],
+      why: 'The knight moves with gain of time, because it attacks the c4-bishop. Then ...Nc6 and ...Bf5 follow.',
+      themes: ['Gaining time', 'Development'],
+    },
+    {
+      id: 'sid-nc3-qe2',
+      after: 'e4 c6 Nc3 d5 Qe2',
+      play: 'd4',
+      why: 'Gains space and time: the pawn attacks the c3-knight. The queen on e2 also shuts in the f1-bishop until White plays g3.',
+      themes: ['Space', 'Gaining time'],
+    },
+    {
+      id: 'sid-d3-be2',
+      after: 'e4 c6 d3 d5 Nd2 e5 Ngf3 Bd6 Be2',
+      play: 'Ne7',
+      why: 'The knight protects d5 and leaves the f-pawn free to move. Black castles next.',
+      themes: ['Classical centre', 'Development'],
+    },
+    {
+      id: 'sid-d3-qe2',
+      after: 'e4 c6 d3 d5 Nd2 e5 Ngf3 Bd6 Qe2',
+      play: 'Nf6',
+      why: 'Develops and attacks e4 once more. The queen on e2 shuts in the f1-bishop until White plays g3.',
+      themes: ['Classical centre', 'Development'],
+    },
+    {
+      id: 'sid-nf3-e5-oo',
+      after: 'e4 c6 Nf3 d5 e5 Bg4 Be2 e6 O-O',
+      play: 'c5',
+      also: [
+        { move: 'Ne7', note: 'Develops first and keeps the c-pawn for later.' },
+      ],
+      why: 'Takes space in the centre before White plays d4. The bishop already stands outside the pawn chain.',
+      themes: ['...c5 break', 'Space'],
+    },
   ],
   transpositions: [
     'e4 c6 Nc3 d5 d4',

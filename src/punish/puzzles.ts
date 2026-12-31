@@ -1,4 +1,5 @@
 import type { VariationId } from '../repertoire/types';
+import { playMove, replayLine } from '../chess/position';
 import type { Solution } from './build';
 
 /** A position in which White has just made a mistake. */
@@ -22,6 +23,28 @@ export interface Puzzle {
   rating: number;
   /** Set for exercises from the user's own games: the mistake to improve on is the user's, not White's. */
   own?: { gameId: string; played: string; opponent: string; url: string | null };
+}
+
+/** Checks a puzzle from outside: complete, and with moves that can be played. */
+export function isSoundPuzzle(value: unknown): value is Puzzle {
+  const p = value as Partial<Puzzle> | null;
+  const texts = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+  if (typeof p !== 'object' || p === null || !texts(p.line) || !Array.isArray(p.steps) || p.steps.length === 0) return false;
+  if (![p.id, p.mistake, p.better, p.variation].every((x) => typeof x === 'string') || ![p.theory, p.advantage, p.cost, p.rating].every(Number.isFinite)) return false;
+  if (p.gain !== 'mate' && p.gain !== 'position' && !(p.gain && [p.gain.won, p.gain.lost].every((x) => typeof x === 'string' && /^[qrbnp]*$/.test(x)))) return false;
+  if (p.own !== undefined && !(typeof p.own === 'object' && p.own !== null && [p.own.gameId, p.own.played, p.own.opponent].every((x) => typeof x === 'string') && (p.own.url === null || typeof p.own.url === 'string'))) return false;
+  const line = [...p.line, p.mistake!];
+  const positions = replayLine(line);
+  if (positions.length !== line.length + 1) return false;
+  let { fen } = positions.at(-1)!;
+  for (const [i, step] of p.steps.entries()) {
+    if (!texts(step?.accept) || step.accept.length === 0 || !step.accept.every((san) => playMove(fen, san))) return false;
+    if (step.reply === undefined) return i === p.steps.length - 1;
+    const reply = playMove(playMove(fen, step.accept[0]!)!.fen, step.reply);
+    if (!reply) return false;
+    fen = reply.fen;
+  }
+  return false;
 }
 
 /** [accepted moves separated by "/", White's answer]. */

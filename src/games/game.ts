@@ -37,13 +37,18 @@ export interface Game {
   exercises?: Puzzle[];
 }
 
+const SITES: readonly unknown[] = ['chess.com', 'lichess', 'file'];
+const RESULTS: readonly unknown[] = ['1-0', '0-1', '1/2-1/2'];
+
 export function isGame(value: unknown): value is Game {
   const g = value as Partial<Game> | null;
   return (
     typeof g === 'object' && g !== null &&
-    [g.id, g.site, g.white, g.black, g.result].every((s) => typeof s === 'string') &&
+    [g.id, g.white, g.black].every((s) => typeof s === 'string') &&
+    SITES.includes(g.site) && (g.result === '*' || RESULTS.includes(g.result)) &&
     (g.url === null || typeof g.url === 'string') &&
-    (g.playedAt === null || typeof g.playedAt === 'number') &&
+    [g.playedAt, g.whiteRating, g.blackRating].every((n) => n === null || typeof n === 'number') &&
+    (g.speed === null || typeof g.speed === 'string') &&
     typeof g.importedAt === 'number' &&
     Array.isArray(g.moves) && g.moves.every((m) => typeof m === 'string') &&
     [g.mistakes, g.exercises].every((list) => list === undefined || Array.isArray(list))
@@ -55,7 +60,6 @@ export type RawGame = Omit<Game, 'importedAt' | 'mistakes' | 'exercises'>;
 
 export type Skipped = 'unreadable' | 'variant' | 'not-black' | 'other-opening';
 
-const RESULTS: readonly unknown[] = ['1-0', '0-1', '1/2-1/2'];
 const gameUrl = /https?:\/\/(?:www\.)?(?:lichess\.org\/([A-Za-z0-9]{8})(?:[A-Za-z0-9]{4})?(?=\/(?:black|white)|[#?\s]|$)|chess\.com\/(?:[a-z-]+\/)*game\/(?:(live|daily|computer)\/)?(\d+))/;
 
 /** Site and stable id from the address of a game. Only addresses of the two sites are accepted as links. */

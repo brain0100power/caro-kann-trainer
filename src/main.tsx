@@ -48,8 +48,18 @@ if (login.kind === 'none' && initial.account && initial.account.expiresAt <= Dat
 }
 const env = { now: () => Date.now(), random: Math.random, newId: () => crypto.randomUUID(), playSound: createPlayer(), engine: createEngineSource() };
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <App store={store} initial={{ ...initial, login: login.kind }} env={env} />
-  </StrictMode>,
-);
+const root = createRoot(document.getElementById('root')!);
+/** A new key makes the app forget its state and begin with what was loaded. */
+const start = (data: typeof initial, restarts: number) =>
+  root.render(
+    <StrictMode>
+      <App
+        key={restarts}
+        store={store}
+        initial={{ ...data, login: restarts === 0 ? login.kind : 'none', restored: restarts > 0 }}
+        env={env}
+        onRestored={async () => start((await load(store)).initial, restarts + 1)}
+      />
+    </StrictMode>,
+  );
+start(initial, 0);
