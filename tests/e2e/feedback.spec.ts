@@ -120,6 +120,44 @@ test('celebrates correct moves with sound, a burst and a run', async ({ page }) 
   expect(await page.getByTestId('celebration').evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
 });
 
+test('points add up, survive a reload and are shown at the end', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByTestId('level')).toHaveCount(0);
+  await settings(page, async () => {
+    await setNumber(page, /New positions, at most/, 3);
+    await setNumber(page, /Exercises, at least/, 3);
+  });
+  await button(page, 'Start training').click();
+  await expect(page.getByTestId('level')).toContainText('Level 1 Pawn');
+  for (let i = 0; i < 3; i++) {
+    await solve(page);
+    await expect(page.getByTestId('level')).toContainText(/\+\d+ points/);
+    if (i === 2) await expect(page.getByTestId('heat')).toBeAttached();
+    await button(page, 'Continue').click();
+  }
+  // 10 + 11 + 12, or more if an answer was lucky.
+  const points = parseInt((await page.getByTestId('session-points').textContent())!);
+  expect(points).toBeGreaterThanOrEqual(33);
+  await expect(page.locator('.points')).toContainText(`+${points}`);
+  await expect(page.getByTestId('confetti')).toBeAttached();
+  await expect(page.getByTestId('today')).toContainText(`Today: ${points} points`);
+  await button(page, 'Done').click();
+  await page.reload();
+  await expect(page.getByTestId('streaks')).toContainText(`${points} points today`);
+});
+
+test('text over the board goes away, also with reduced motion', async ({ page }) => {
+  for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+    await page.emulateMedia({ reducedMotion });
+    await page.goto('./');
+    await button(page, 'Start training').click();
+    await solve(page);
+    await expect(page.locator('.gain')).toHaveCSS('opacity', '0');
+    await button(page, 'End session').click();
+    await button(page, 'Done').click();
+  }
+});
+
 test('sound and celebration can be switched off', async ({ page }) => {
   await countTones(page);
   await page.goto('./');
@@ -132,7 +170,7 @@ test('sound and celebration can be switched off', async ({ page }) => {
   await button(page, 'Continue').click();
   await solve(page);
   await expect(page.getByTestId('celebration')).toHaveCount(0);
-  await expect(page.getByTestId('combo')).toHaveCount(0);
+  for (const id of ['combo', 'level', 'heat']) await expect(page.getByTestId(id)).toHaveCount(0);
   expect(await tones(page)).toBe(0);
 });
 

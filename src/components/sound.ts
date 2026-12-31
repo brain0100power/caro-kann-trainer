@@ -1,10 +1,21 @@
 import type { Volume } from '../settings/settings';
+import { MILESTONE, type Reward } from '../training/rewards';
 
-export type SoundName = PieceSound | 'correct' | 'milestone' | 'wrong' | 'finish';
+export type SoundName = PieceSound | 'correct' | 'milestone' | 'special' | 'levelup' | 'wrong' | 'finish';
 export type PieceSound = 'move' | 'capture' | 'check';
 export const pieceSound = (san: string): PieceSound => (/[+#]/.test(san) ? 'check' : san.includes('x') ? 'capture' : 'move');
 /** `step` raises the pitch, so that a run of correct answers climbs. */
 export type PlaySound = (name: SoundName, volume: Volume, step?: number) => void;
+
+/** The sound for a correct answer. Without a reward, it is a plain one. */
+export function rewardSound(reward: Pick<Reward, 'highlights' | 'run'> | undefined): [SoundName, number] {
+  const has = (...list: Reward['highlights']) => reward?.highlights.some((h) => list.includes(h));
+  const run = reward?.run ?? 0;
+  if (has('level')) return ['levelup', 0];
+  if (has('mastered', 'fixed', 'lucky')) return ['special', 0];
+  if (has('record', 'run')) return ['milestone', Math.floor(run / MILESTONE) - 1];
+  return ['correct', Math.max(run - 1, 0)];
+}
 
 const GAIN: Record<Volume, number> = { off: 0, quiet: 0.25, normal: 0.7 };
 /** Major pentatonic: every combination of these notes sounds pleasant. */
@@ -18,16 +29,22 @@ const pitch = (step: number): number => C5 * 2 ** (SCALE[Math.min(step, SCALE.le
  */
 export function createPlayer(): PlaySound {
   let context: AudioContext | null = null;
+  let master: AudioNode;
 
   return (name, volume, step = 0) => {
     if (volume === 'off' || typeof AudioContext === 'undefined') return;
     try {
-      context ??= new AudioContext();
+      if (!context) {
+        context = new AudioContext();
+        // Many notes at once would otherwise distort.
+        master = context.createDynamicsCompressor();
+        master.connect(context.destination);
+      }
       const ctx = context;
       if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
       const out = ctx.createGain();
       out.gain.value = GAIN[volume];
-      out.connect(ctx.destination);
+      out.connect(master);
       const start = ctx.currentTime + 0.005;
 
       const note = (frequency: number, at: number, length: number, level: number, type: OscillatorType = 'sine') => {
@@ -46,6 +63,22 @@ export function createPlayer(): PlaySound {
         note(frequency, at, length, 0.3, 'triangle');
         note(frequency * 2, at, length * 0.6, 0.1);
         note(frequency * 3, at, length * 0.3, 0.04);
+      };
+      /** A short, deep push that is felt more than heard. */
+      const thump = (at: number, level: number) => {
+        const osc = ctx.createOscillator();
+        const env = ctx.createGain();
+        osc.frequency.setValueAtTime(160, start + at);
+        osc.frequency.exponentialRampToValueAtTime(55, start + at + 0.12);
+        env.gain.setValueAtTime(level, start + at);
+        env.gain.exponentialRampToValueAtTime(0.0001, start + at + 0.2);
+        osc.connect(env).connect(out);
+        osc.start(start + at);
+        osc.stop(start + at + 0.22);
+      };
+      /** Quick notes running up, like glitter. */
+      const sparkle = (at: number, notes: number) => {
+        for (let i = 0; i < notes; i++) note(pitch(4 + (i % 7)) * 2, at + i * 0.045, 0.3, 0.07);
       };
       /** A piece touching a wooden board. */
       const knock = (at: number, level: number, frequency: number) => {
@@ -79,12 +112,31 @@ export function createPlayer(): PlaySound {
           break;
         // The sounds below are played on top of the sound of the piece.
         case 'correct':
-          bell(pitch(step), 0.05, 0.35);
-          bell(pitch(step + 2), 0.13, 0.5);
+          thump(0.04, 0.5);
+          bell(pitch(Math.min(step, 8)), 0.05, 0.35);
+          bell(pitch(Math.min(step, 8) + 2), 0.13, 0.5);
+          if (step >= 2) sparkle(0.2, Math.min(step, 6));
           break;
         case 'milestone':
-          [0, 2, 3, 5, 7].forEach((n, i) => bell(pitch(n), 0.05 + i * 0.075, 0.55));
+          // Longer runs sound higher and end in more glitter.
+          thump(0.04, 0.6);
+          [0, 2, 3, 5, 7].forEach((n, i) => bell(pitch(n + Math.min(step, 2)), 0.05 + i * 0.075, 0.55));
+          thump(0.45, 0.8);
           [5, 7, 8].forEach((n) => bell(pitch(n), 0.45, 1.1));
+          sparkle(0.55, 6 + 3 * Math.min(step, 3));
+          break;
+        case 'special':
+          thump(0.04, 0.6);
+          [3, 5, 6, 8].forEach((n, i) => bell(pitch(n), 0.05 + i * 0.06, 0.5));
+          sparkle(0.3, 10);
+          break;
+        case 'levelup':
+          [0, 0, 0].forEach((n, i) => { thump(0.05 + i * 0.12, 0.6); bell(pitch(n), 0.05 + i * 0.12, 0.25); });
+          thump(0.45, 0.9);
+          [0, 2, 3, 5].forEach((n) => bell(pitch(n), 0.45, 0.7));
+          thump(0.85, 0.9);
+          [2, 3, 5, 7].forEach((n) => bell(pitch(n), 0.85, 1.8));
+          sparkle(1, 14);
           break;
         case 'wrong':
           knock(0, 0.6, 900);

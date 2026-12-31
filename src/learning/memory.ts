@@ -61,8 +61,10 @@ export function gradeOf(outcome: Exclude<Outcome, 'skipped'>, hints: number): Gr
  *
  * Repeats and skips are ignored. Per training day, a correct answer counts only
  * if the position was not seen earlier that day, and a failure counts once.
+ *
+ * `onLook` hears about every look that counts, with the memory before and after it.
  */
-export function replayAttempts(attempts: readonly Attempt[]): Map<string, Memory> {
+export function replayAttempts(attempts: readonly Attempt[], onLook?: (attempt: Attempt, before: Memory | undefined, after: Memory) => void): Map<string, Memory> {
   const result = new Map<string, Memory>();
   /** Last day on which a position was seen in any way, including repeats and skips that revealed the move. */
   const seen = new Map<string, number>();
@@ -94,7 +96,7 @@ export function replayAttempts(attempts: readonly Attempt[]): Map<string, Memory
         })
       : { stability: old!.stability, difficulty: old!.difficulty };
 
-    result.set(id, {
+    const memory: Memory = {
       positionId: id,
       firstDay: old?.firstDay ?? day,
       lastDay: counts ? day : old!.lastDay,
@@ -107,7 +109,9 @@ export function replayAttempts(attempts: readonly Attempt[]): Map<string, Memory
       lastProblem: unaided ? (old?.lastProblem ?? null) : { at: a.at, day, wrongMoves: a.wrongMoves },
       stability: state.stability,
       difficulty: state.difficulty,
-    });
+    };
+    result.set(id, memory);
+    onLook?.(a, old, memory);
   }
   return result;
 }

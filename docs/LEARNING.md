@@ -123,6 +123,21 @@ White's best reply is shown from a loss of 0.6 pawns, unless the line would give
 
 Sounds, runs of correct moves and training days in a row reward unaided first looks and regular training only (days with Punish included). They never influence scheduling. A run ends with any miss or hint; skips and repeats do not count.
 
+Points are counted from all stored results (`src/training/rewards.ts`) and never stored, so earlier training counts too.
+
+| Answer | Points |
+|---|---|
+| Unaided, first look of the day | 10, plus 1 per move already in the run (at most 10) |
+| Punish, solved unaided | 15, plus the run |
+| Mistake fixed / position mastered | 10 / 25 extra |
+| With help or after a wrong move; right again on the same day | 3 |
+| Shown answer or skip | 0 |
+
+- About one in ten full answers is lucky and counts three times. The random id of the result decides it.
+- Answering the same position again on the same day earns little, so points follow useful training.
+- Level n begins at 50 × n × (n - 1) points. Ranks: Pawn, Knight (level 5), Bishop (10), Rook (15), Queen (20), King (30). They say nothing about playing strength.
+- Special moments: new level, mastered, mistake fixed, new record run (from 5), every fifth move of a run, lucky answer.
+
 ## Metrics
 
 Measured results use only the first time a position was seen on a day.

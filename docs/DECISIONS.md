@@ -33,3 +33,4 @@
 30. **The board is hidden from screen readers** and replaced by a description in words. The board library offers 32 unnamed buttons, each a stop for the Tab key. Moves can be typed in every mode.
 31. **Content security policy** in the built page: only own scripts, connections only to Lichess and chess.com. It protects the stored Lichess sign-in.
 32. **The deployment job runs only when GitHub Pages is enabled,** so the checks stay green until the owner decides.
+33. **Points and levels are derived from the results,** like the memory. They need no database change or new backup format, and changed rules apply to the whole history. Points favour what helps learning: unaided first looks, fixed mistakes and mastered positions. One switch in the settings turns all of it off.

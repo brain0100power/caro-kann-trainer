@@ -6,8 +6,8 @@ import { GameBoard, MoveList } from '../../components/GameBoard';
 import { MoveInput } from '../../components/MoveInput';
 import { useReplay } from '../../components/replay';
 import { useBalance } from '../../components/useBalance';
-import { Celebration } from '../../components/Celebration';
-import { pieceSound, type PlaySound } from '../../components/sound';
+import { Celebration, Heat, LevelBar, SessionReward, describeReward } from '../../components/Celebration';
+import { pieceSound, rewardSound, type PlaySound } from '../../components/sound';
 import type { Balance } from '../../engine/balance';
 import type { UciEngine } from '../../engine/uci';
 import { Explanation } from '../../components/Explanation';
@@ -19,7 +19,7 @@ import type { GraphNode, RepertoireGraph, VariationId } from '../../repertoire/t
 import type { Settings } from '../../settings/settings';
 import type { Attempt } from '../../training/attempts';
 import { answerExercise, namesAnswer, showAnswer, skipExercise, takeHint, type Exercise } from '../../training/exercise';
-import { MILESTONE, bestCombo, currentCombo, dayStreak } from '../../training/rewards';
+import { MILESTONE, bestCombo, currentCombo, dayStreak, heatOf, type Reward, type Score } from '../../training/rewards';
 import { currentGame, gameContinues, isFinished, nextExercise, sessionSummary, toAttempt, updateExercise, type Session } from '../../training/session';
 import { OtherModes } from './OtherModes';
 import { StartScreen } from './StartScreen';
@@ -46,13 +46,14 @@ interface Props {
   session: Session | null;
   env: Environment;
   onSession: (session: Session | null) => void;
-  onAttempt: (attempt: Attempt) => void;
+  onAttempt: (attempt: Attempt) => Reward;
   onStart: (request: SessionRequest) => void;
   onFinish: (session: Session) => void;
   onStop: () => void;
   onStudy: (positionId: string) => void;
   /** Typical rating of the opponents that the user chose. */
   rating: number;
+  score: Score;
   puzzleAttempts: readonly PuzzleAttempt[];
   puzzlesProblem: 'failed' | 'none' | null;
   onPunish: (variation: VariationId | 'all') => void;
@@ -62,7 +63,7 @@ interface Props {
 
 export function TrainView(props: Props) {
   const { session } = props;
-  if (!session) return <StartScreen input={props.planInput} source={props.source} seed={props.seed} onStart={props.onStart} puzzleAttempts={props.puzzleAttempts}><OtherModes {...props} /></StartScreen>;
+  if (!session) return <StartScreen input={props.planInput} source={props.source} seed={props.seed} score={props.score} onStart={props.onStart} puzzleAttempts={props.puzzleAttempts}><OtherModes {...props} /></StartScreen>;
   if (isFinished(session)) return <Summary {...props} session={session} />;
   return (
     <>
@@ -82,12 +83,12 @@ function announceReply(graph: RepertoireGraph, session: Session): string {
 
 /** Pause after a correct move in a simulated game, before White replies. */
 const REPLY_MS = 700;
-/** Longer after a milestone, so that the celebration is not cut off. */
-const MILESTONE_REPLY_MS = 1300;
+/** Longer after a special moment, so that the celebration is not cut off. */
+const HIGHLIGHT_REPLY_MS = 1300;
 
 const PIECES: Record<string, string> = { K: 'king', Q: 'queen', R: 'rook', B: 'bishop', N: 'knight', O: 'king' };
 
-function Drill({ graph, settings, balances, attempts, session, env, onSession, onAttempt, onFinish, onStop }: Props & { session: Session }) {
+function Drill({ graph, settings, balances, attempts, score, session, env, onSession, onAttempt, onFinish, onStop }: Props & { session: Session }) {
   const [flipped, setFlipped] = useState(false);
   const [whyOpen, setWhyOpen] = useState<boolean | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -110,20 +111,24 @@ function Drill({ graph, settings, balances, attempts, session, env, onSession, o
 
   const combo = currentCombo(session);
   const milestone = combo > 0 && combo % MILESTONE === 0;
+  // The attempt that ended this exercise is always the latest one.
+  const reward = settings.celebrate && ex.outcome ? score.rewards.get(attempts.at(-1)?.id ?? '') : undefined;
 
-  const update = (exercise: Exercise): Session => {
+  /** Returns what the answer has earned, if it ended the exercise. */
+  const update = (exercise: Exercise): Reward | undefined => {
     const next = updateExercise(session, exercise, settings.repeatMissed);
-    if (exercise.outcome && !ex.outcome) onAttempt(toAttempt(next, env.newId(), env.now(), graph.version));
     onSession(next);
-    return next;
+    return exercise.outcome && !ex.outcome ? onAttempt(toAttempt(next, env.newId(), env.now(), graph.version)) : undefined;
   };
   const play = (move: PlayedMove): boolean => {
     const next = answerExercise(ex, node, move, settings.retries);
-    const run = currentCombo(update(next));
+    const earned = update(next);
     if (next.answer) env.playSound(pieceSound(move.san), settings.sound);
     if (!next.answer) env.playSound('wrong', settings.sound);
-    else if (next.outcome === 'unaided' && !item.repeat && run % MILESTONE === 0) env.playSound('milestone', settings.sound);
-    else if (next.outcome === 'unaided') env.playSound('correct', settings.sound, Math.max(run - 1, 0) % MILESTONE);
+    else if (next.outcome === 'unaided') {
+      const [name, step] = rewardSound(earned);
+      env.playSound(name, settings.sound, step);
+    }
     return next.answer !== null;
   };
   const continues = gameContinues(session);
@@ -141,7 +146,7 @@ function Drill({ graph, settings, balances, attempts, session, env, onSession, o
   // A game flows on by itself while everything is right.
   const flows = settings.autoContinue && continues && ex.outcome === 'unaided' && ex.last?.verdict.kind === 'preferred';
   const lineEnds = graph.nodes.get(node.edges[0]!.to)!.edges.length === 0;
-  const delay = milestone && settings.celebrate ? MILESTONE_REPLY_MS : REPLY_MS;
+  const delay = reward && reward.highlights.length > 0 ? HIGHLIGHT_REPLY_MS : REPLY_MS;
   const reply = useEffectEvent(proceed);
   useEffect(() => {
     if (!flows) return;
@@ -161,7 +166,8 @@ function Drill({ graph, settings, balances, attempts, session, env, onSession, o
         onMove={play}
         controls={<><button onClick={() => setFlipped(!flipped)}>Flip board</button><button onClick={onStop}>End session</button></>}
       >
-        {settings.celebrate && ex.outcome === 'unaided' && ex.answer && <Celebration square={ex.answer.to} orientation={orientation} big={milestone && !item.repeat} />}
+        {settings.celebrate && <Heat run={combo} />}
+        {settings.celebrate && ex.outcome === 'unaided' && ex.answer && <Celebration square={ex.answer.to} orientation={orientation} reward={reward} />}
       </GameBoard>
 
       <section className="panel">
@@ -169,10 +175,11 @@ function Drill({ graph, settings, balances, attempts, session, env, onSession, o
           <p className="status">
             <span data-testid="progress">Exercise {session.index + 1} of {session.queue.length}</span>
             {item.game !== undefined && <span data-testid="game">Game {item.game}</span>}
-            {settings.celebrate && combo >= 2 && <span className={milestone ? 'combo milestone' : 'combo'} key={combo} data-testid="combo">{combo} in a row{milestone && '!'}</span>}
+            {settings.celebrate && combo >= 2 && <span className={`combo hot-${heatOf(combo)}${milestone ? ' milestone' : ''}`} key={combo} data-testid="combo">{combo} in a row{milestone && '!'}</span>}
             {item.repeat ? <span>Repeat</span> : isNew && <span>New position</span>}
           </p>
           <progress value={session.results.length} max={session.queue.length} aria-label="Session progress" />
+          {settings.celebrate && <LevelBar total={score.total} gain={reward?.points} />}
         </div>
         <h2 ref={heading} tabIndex={-1}>{ex.outcome && !flows ? 'Result' : 'Black to move'}</h2>
         <MoveList replay={replay} />
@@ -181,6 +188,7 @@ function Drill({ graph, settings, balances, attempts, session, env, onSession, o
 
         <div role="status" data-testid="feedback">
           <Feedback exercise={ex} node={node} />
+          {reward && reward.highlights.length > 0 && <p className="visually-hidden">{describeReward(reward)}</p>}
         </div>
 
         {ex.outcome && item.game !== undefined && !flows && (
@@ -256,7 +264,7 @@ function Hints({ exercise, node }: { exercise: Exercise; node: GraphNode }) {
   );
 }
 
-function Summary({ graph, settings, attempts, env, session, onSession, onStudy }: Props & { session: Session }) {
+function Summary({ graph, settings, attempts, score, env, session, onSession, onStudy }: Props & { session: Session }) {
   const { total, counts, missed } = sessionSummary(session);
   const best = bestCombo(attempts.filter((a) => a.sessionId === session.id));
   const record = best >= MILESTONE && best > bestCombo(attempts.filter((a) => a.sessionId !== session.id));
@@ -273,6 +281,7 @@ function Summary({ graph, settings, attempts, env, session, onSession, onStudy }
     <main className="page">
       <h2>{settings.celebrate ? praise : 'Session finished'}</h2>
       <p data-testid="result">{total === 0 ? 'No exercise was finished.' : `${counts.unaided} of ${total} answered unaided.`}</p>
+      {settings.celebrate && total > 0 && <SessionReward score={score} sessionId={session.id} now={env.now()} party={counts.unaided / total >= 0.8} />}
       {settings.celebrate && total > 0 && (
         <ul className="rewards" data-testid="rewards">
           <li><strong>{best}</strong> in a row{record && <em> New record!</em>}</li>

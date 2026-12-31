@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import type { Source } from '../../opponent/statistics';
 import { formatDay, plural } from '../../components/format';
-import { dayStreak, bestCombo } from '../../training/rewards';
+import { LevelBar } from '../../components/Celebration';
+import { dayStreak, bestCombo, pointsToday, type Score } from '../../training/rewards';
 import { dueOverview, openMistakes, planSession, type MistakeFilter, type PlanInput, type SessionRequest } from '../../learning/plan';
 import { seeded } from '../../training/random';
 import type { VariationId } from '../../repertoire/types';
@@ -12,7 +13,7 @@ const FILTERS: readonly (readonly [MistakeFilter, string])[] = [
   ['all', 'All open'],
 ];
 
-export function StartScreen({ input, seed, source, onStart, puzzleAttempts, children }: { children?: ReactNode; puzzleAttempts: readonly { at: number }[]; input: PlanInput; seed: number; source: Source | null; onStart: (request: SessionRequest) => void }) {
+export function StartScreen({ input, seed, source, onStart, score, puzzleAttempts, children }: { score: Score; children?: ReactNode; puzzleAttempts: readonly { at: number }[]; input: PlanInput; seed: number; source: Source | null; onStart: (request: SessionRequest) => void }) {
   const { graph, memories, settings } = input;
   // The session starts with the same seed, so this is exactly what will be played.
   const plan = (request: SessionRequest) => planSession(input, request, seeded(seed));
@@ -33,6 +34,7 @@ export function StartScreen({ input, seed, source, onStart, puzzleAttempts, chil
   const confirming = openMistakes(input, 'all', true).length - counts.get('all')!;
   const days = dayStreak([...input.attempts, ...puzzleAttempts], input.now);
   const best = bestCombo(input.attempts);
+  const today = pointsToday(score, input.now).points;
   const [variation, setVariation] = useState<VariationId | 'all'>('all');
   const [opening, setOpening] = useState<VariationId | 'all'>('all');
   const drill = plan({ mode: 'drill', variation });
@@ -46,8 +48,10 @@ export function StartScreen({ input, seed, source, onStart, puzzleAttempts, chil
         <ul className="rewards" data-testid="streaks">
           <li><strong>{days}</strong> {days === 1 ? 'training day' : 'training days in a row'}</li>
           <li><strong>{best}</strong> best run of correct moves</li>
+          <li><strong>{today}</strong> {today === 1 ? 'point' : 'points'} today</li>
         </ul>
       )}
+      {settings.celebrate && score.total > 0 && <LevelBar total={score.total} />}
 
       <section className="card" aria-labelledby="daily-title">
         <h3 id="daily-title">Daily training</h3>

@@ -126,23 +126,60 @@ details p { margin-top: 0.5rem; }
 
 /* Flying particles must not make the page wider or longer: on phones that would move the buttons. */
 #root { min-height: 100dvh; overflow: clip; }
-.celebration { position: absolute; inset: 0; pointer-events: none; z-index: 5; }
+.celebration { position: absolute; inset: 0; pointer-events: none; z-index: 5; container-type: inline-size; }
 .celebration .origin { position: absolute; }
 .celebration .ring { position: absolute; width: 5rem; height: 5rem; margin: -2.5rem; border-radius: 50%; border: 4px solid #3ecf83; animation: ring 0.55s ease-out both; }
-.celebration i { position: absolute; width: 0.5rem; height: 0.5rem; margin: -0.25rem; border-radius: 2px; background: hsl(var(--hue) 85% 58%); transform: rotate(var(--angle)); animation: burst 0.65s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
-.celebration.big i { width: 0.75rem; height: 0.75rem; animation-duration: 1.2s; }
+.celebration i { position: absolute; width: 0.75rem; height: 0.75rem; margin: -0.375rem; border-radius: 2px; background: hsl(var(--hue) 85% 58%); transform: rotate(var(--angle)); animation: burst 0.65s cubic-bezier(0.1, 0.7, 0.3, 1) both; }
+.celebration.big i { width: 1rem; height: 1rem; animation-duration: 1.2s; }
+.celebration .ring.late { width: 9rem; height: 9rem; margin: -4.5rem; animation-duration: 0.8s; animation-delay: 0.12s; }
+.celebration.gold .ring { border-color: #ffc233; }
+.celebration.big .ring { border-width: 6px; }
+.celebration .gain, .moment b { font-weight: 800; color: #fff; -webkit-text-stroke: 0.3rem #14202a; paint-order: stroke fill; white-space: nowrap; }
+.celebration .gain { position: absolute; font-size: 1.75rem; line-height: 1; translate: -50% -50%; animation: float 1s ease-out both; }
+.celebration.big .gain { font-size: 2.5rem; }
+.celebration.gold .gain { color: #ffd45e; }
+.moment { position: absolute; inset: 0 0 50%; display: grid; align-content: center; justify-items: center; gap: 0.25rem; font-size: clamp(1.25rem, 7cqw, 2.25rem); line-height: 1.1; animation: moment 1.4s ease-out both; }
+.moment.low { inset: 50% 0 0; }
+.moment b:first-child { color: #ffd45e; font-size: 1.2em; }
+.heat { position: absolute; inset: 0; pointer-events: none; border-radius: 4px; box-shadow: 0 0 0 3px var(--glow), 0 0 1.5rem 0.25rem var(--glow); animation: glow 1.6s ease-in-out infinite alternate; }
+.heat-1 { --glow: #ffc23399; }
+.heat-2 { --glow: #ff8a1fcc; }
+.heat-3 { --glow: #ff4a2b; }
+@keyframes fade { 75% { opacity: 1; } to { opacity: 0; } }
+@keyframes glow { from { opacity: 0.55; } to { opacity: 1; } }
+@keyframes float { from { transform: translateY(0.5rem) scale(0.4); opacity: 0; } 25% { transform: translateY(-0.5rem) scale(1.15); opacity: 1; } 70% { opacity: 1; } to { transform: translateY(-2.5rem) scale(1); opacity: 0; } }
+@keyframes moment { from { transform: scale(0.3) rotate(-6deg); opacity: 0; } 18% { transform: scale(1.12) rotate(2deg); opacity: 1; } 28% { transform: scale(1) rotate(0); } 80% { opacity: 1; } to { transform: scale(1.05); opacity: 0; } }
 @keyframes ring { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.5); opacity: 0; } }
 @keyframes burst { from { transform: rotate(var(--angle)) translateX(0) scale(1.2); opacity: 1; } 60% { opacity: 1; } to { transform: rotate(var(--angle)) translateX(var(--distance)) rotate(200deg) scale(0.4); opacity: 0; } }
 .combo { padding: 0 0.625rem; border-radius: 999px; background: light-dark(#1f7a4a, #62c391); color: light-dark(#ffffff, #10241a); animation: pop 0.35s cubic-bezier(0.2, 1.8, 0.4, 1) both; }
+.combo.hot-1::before, .combo.hot-2::before, .combo.hot-3::before { content: '🔥 '; }
+.combo.hot-2::before { content: '🔥🔥 '; }
+.combo.hot-3::before { content: '🔥🔥🔥 '; }
 .combo.milestone { background: light-dark(#a34d00, #ffb454); color: light-dark(#ffffff, #2b1700); animation-duration: 0.6s; }
 @keyframes pop { from { transform: scale(0.5); } to { transform: scale(1); } }
 .rewards { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem 1.5rem; }
 .rewards strong { font-size: 1.375rem; color: var(--good); }
 .rewards em { font-style: normal; font-weight: 600; color: light-dark(#a34d00, #ffb454); }
+.level { display: grid; grid-template-columns: 1fr auto; gap: 0.125rem 1rem; width: 100%; line-height: 1.5rem; margin-top: 0.375rem; }
+.level .gained { color: var(--good); }
+.level-bar { grid-column: 1 / -1; height: 0.625rem; border-radius: 999px; overflow: hidden; background: color-mix(in srgb, #e08a00 22%, var(--surface)); }
+.level-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #e08a00, #ffc233); transition: width 0.6s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.earned { padding: 1rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); }
+.points { font-size: 2.75rem; line-height: 1.1; font-weight: 800; font-variant-numeric: tabular-nums; color: light-dark(#a34d00, #ffb454); }
+.points span:last-child { font-size: 1.25rem; }
+.moments { list-style: none; padding: 0; display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.moments li { padding: 0.125rem 0.75rem; border-radius: 999px; font-weight: 600; background: light-dark(#a34d00, #ffb454); color: light-dark(#ffffff, #2b1700); }
+.best { color: light-dark(#a34d00, #ffb454); }
+.confetti { position: fixed; inset: 0; pointer-events: none; overflow: hidden; z-index: 5; }
+.confetti i { position: absolute; top: -1rem; left: var(--x); width: 0.625rem; height: 1rem; border-radius: 2px; background: hsl(var(--hue) 85% 58%); animation: fall 2.4s cubic-bezier(0.3, 0.2, 0.7, 1) var(--delay) both; }
+@keyframes fall { from { transform: none; opacity: 1; } 80% { opacity: 1; } to { transform: translate(var(--sway), 105vh) rotate(900deg); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) {
   .balance-bar span { transition: none; }
-  .celebration i { display: none; }
-  .celebration .ring, .combo { animation: none; }
+  .celebration i, .confetti { display: none; }
+  .celebration .ring, .heat, .combo { animation: none; }
+  /* Still has to go away, or it would cover the board. */
+  .celebration .gain, .moment { animation: fade 1.6s both; }
+  .level-bar span { transition: none; }
 }
 
 @media (max-width: 760px) {

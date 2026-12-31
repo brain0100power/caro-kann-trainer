@@ -30,6 +30,7 @@ import { repertoireSpec } from './repertoire/index';
 import type { Settings } from './settings/settings';
 import type { Store } from './storage/store';
 import { seeded } from './training/random';
+import { countPoints, type Reward } from './training/rewards';
 import { withoutFuture, type Attempt } from './training/attempts';
 import { hasEvidence, lookUp, showAnswer, type Outcome } from './training/exercise';
 import { isFinished, startSession, stopSession, toAttempt, type Session } from './training/session';
@@ -117,6 +118,7 @@ export function App({ store, initial, env, onRestored }: Props) {
   }, [statistics, settings.filters]);
 
   const memories = useMemo(() => replayAttempts(attempts), [attempts]);
+  const score = useMemo(() => countPoints(attempts, puzzleAttempts), [attempts, puzzleAttempts]);
   const games = useGames({ store, graph, initial: initial.games, attempts, settings, token: lichess.token, now: env.now, engine: env.engine, save });
   const solved = useMemo(() => solvedPuzzles(puzzleAttempts), [puzzleAttempts]);
   const openExercises = useMemo(() => games.list.flatMap((g) => g.game.exercises ?? []).filter((p) => !solved.has(p.id)), [games.list, solved]);
@@ -141,9 +143,10 @@ export function App({ store, initial, env, onRestored }: Props) {
     setSettings(s);
     save(store.saveSettings(s));
   };
-  const record = (a: Attempt) => {
+  const record = (a: Attempt): Reward => {
     setAttempts((all) => [...all, a]);
     save(store.addAttempt(a));
+    return countPoints([...attempts, a], puzzleAttempts).rewards.get(a.id)!;
   };
   const finish = (s: Session) =>
     save(store.saveSession({
@@ -186,10 +189,11 @@ export function App({ store, initial, env, onRestored }: Props) {
     setActivity(next);
     window.location.hash = 'train';
   };
-  const recordPuzzle = (sessionId: string, puzzleId: string, outcome: Outcome) => {
+  const recordPuzzle = (sessionId: string, puzzleId: string, outcome: Outcome): Reward => {
     const a = { id: env.newId(), sessionId, puzzleId, at: env.now(), outcome };
     setPuzzleAttempts((all) => [...all, a]);
     save(store.addPuzzleAttempt(a));
+    return countPoints(attempts, [...puzzleAttempts, a]).rewards.get(a.id)!;
   };
   const beginPuzzles = (title: string, puzzles: Puzzle[]) => {
     const puzzleSession = startPuzzles(env.newId(), title, puzzles);
@@ -242,6 +246,7 @@ export function App({ store, initial, env, onRestored }: Props) {
           key={activity.session.id}
           session={activity.session}
           settings={settings}
+          score={score}
           balances={balances}
           shareOf={(p) => {
             const share = mistakeShare(p, statistics, sourceKey);
@@ -273,6 +278,7 @@ export function App({ store, initial, env, onRestored }: Props) {
           settings={settings}
           balances={balances}
           rating={rating}
+          score={score}
           puzzleAttempts={puzzleAttempts}
           puzzlesProblem={puzzlesProblem}
           onPunish={punish}
