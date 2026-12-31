@@ -1,0 +1,70 @@
+import type { VariationSpec } from '../types';
+
+export const fantasy: VariationSpec = {
+  id: 'fantasy',
+  name: 'Fantasy Variation',
+  eco: 'B12',
+  start: 'e4 c6 d4 d5 f3',
+  summary: 'White supports e4 with a pawn and hopes for a big centre. Black keeps the tension and uses the weakened dark squares.',
+  structure: 'White keeps pawns on d4 and e4, but f3 weakens the g1-a7 diagonal and takes the knight\'s best square.',
+  blackPlans: ['Pin the c3-knight with ...Bb4 to increase pressure on e4.', 'Develop with ...Ne7 and castle.', 'Strike with ...c5 or ...e5 when White\'s king is still in the centre.'],
+  whitePlans: ['Maintain the broad centre.', 'Castle queenside and advance the kingside pawns.', 'Open the f-file if Black exchanges on e4.'],
+  positions: [
+    {
+      id: 'fan-root',
+      after: 'e4 c6 d4 d5 f3',
+      play: 'e6',
+      also: [
+        { move: 'dxe4', note: 'The direct main line: 4.fxe4 e5. Sound but sharper.' },
+        { move: 'Qb6', note: 'An established alternative against d4 and b2.' },
+      ],
+      why: 'Keeps the centre closed and prepares ...Bb4. The f3-pawn is not useful for White in this structure.',
+      themes: ['Dark-square weaknesses', 'Central tension'],
+    },
+    {
+      id: 'fan-nc3',
+      after: 'e4 c6 d4 d5 f3 e6 Nc3',
+      play: 'Bb4',
+      also: [{ move: 'Nf6', note: 'Playable, inviting 5.e5 Nfd7 with a French structure.' }],
+      why: 'Pins the defender of e4 and forces White to attend to the centre.',
+      themes: ['Pin', 'Pressure on e4'],
+    },
+    {
+      id: 'fan-nc3-bf4',
+      after: 'e4 c6 d4 d5 f3 e6 Nc3 Bb4 Bf4',
+      play: 'Ne7',
+      why: 'Develops without blocking the f-pawn or walking into e5. Castling and ...c5 are next.',
+      themes: ['Development', '...c5 break'],
+    },
+    {
+      id: 'fan-nc3-a3',
+      after: 'e4 c6 d4 d5 f3 e6 Nc3 Bb4 a3',
+      play: 'Bxc3+',
+      why: 'Doubles the c-pawns and removes the defender of e4. After 6.bxc3 Black can take on e4.',
+      themes: ['Pressure on e4', 'Dark-square weaknesses'],
+    },
+    {
+      id: 'fan-be3',
+      after: 'e4 c6 d4 d5 f3 e6 Be3',
+      play: 'dxe4',
+      also: [{ move: 'Qb6', note: 'Targets b2, which the bishop has left.' }],
+      why: 'White has left e4 insufficiently defended. Take it; after 5.Nd2 exf3 6.Ngxf3 White has some development for the pawn.',
+      themes: ['Accepting a gambit', 'Central exchange'],
+    },
+    {
+      id: 'fan-e5',
+      after: 'e4 c6 d4 d5 f3 e6 e5',
+      play: 'c5',
+      why: 'Attack the chain at its base. White\'s f3 does not help to support d4.',
+      themes: ['...c5 break', 'Pressure on d4'],
+    },
+    {
+      id: 'fan-exd5',
+      after: 'e4 c6 d4 d5 f3 e6 exd5',
+      play: 'exd5',
+      also: [{ move: 'cxd5', note: 'Also sound, but the c8-bishop stays shut in.' }],
+      why: 'Opens the c8-bishop. With the e-file open, the f3-pawn leaves holes around White\'s king.',
+      themes: ['Dark-square weaknesses', 'Light-squared bishop'],
+    },
+  ],
+};
