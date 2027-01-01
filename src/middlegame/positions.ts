@@ -12,6 +12,14 @@ export interface MiddlegameStart {
   watch: string;
 }
 
+/** Any position from the given variations, but not the same one twice in a row. */
+export function randomMiddlegame(variations: readonly VariationId[], last: string | null, random: () => number): MiddlegameStart {
+  const suitable = middlegames.filter((m) => variations.includes(m.variation));
+  const other = suitable.filter((m) => m.from !== last);
+  const list = other.length > 0 ? other : suitable.length > 0 ? suitable : middlegames;
+  return list[Math.floor(random() * list.length)]!;
+}
+
 /** Positions at the end of the main lines, where the opening is over and plans matter. */
 export const middlegames: readonly MiddlegameStart[] = [
   {

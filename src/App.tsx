@@ -16,7 +16,7 @@ import { encounterChances } from './learning/encounter';
 import { replayAttempts } from './learning/memory';
 import { planSession, type SessionRequest } from './learning/plan';
 import type { Game } from './games/game';
-import type { MiddlegameStart } from './middlegame/positions';
+import { randomMiddlegame, type MiddlegameStart } from './middlegame/positions';
 import type { Account, LoginResult } from './opponent/lichess';
 import { MIN_GAMES } from './opponent/frequencies';
 import { describeFilters, typicalRating, whiteNodes, type Statistics } from './opponent/statistics';
@@ -96,6 +96,7 @@ export function App({ store, initial, env, onRestored }: Props) {
   const [puzzlesProblem, setPuzzlesProblem] = useState<'failed' | 'none' | null>(null);
   /** Number of the last thing that was started, to notice when loading exercises was overtaken. */
   const lastStart = useRef(0);
+  const lastMiddlegame = useRef<string | null>(null);
 
   useEffect(() => {
     document.documentElement.style.colorScheme = settings.theme === 'system' ? 'light dark' : settings.theme;
@@ -212,7 +213,9 @@ export function App({ store, initial, env, onRestored }: Props) {
       },
     );
   };
-  const middlegame = (from: MiddlegameStart) => {
+  const middlegame = (choice: MiddlegameStart | 'random') => {
+    const from = choice === 'random' ? randomMiddlegame(settings.variations, lastMiddlegame.current, env.random) : choice;
+    lastMiddlegame.current = from.from;
     const node = graph.decisionsById.get(from.from)!;
     const line = [...node.line, node.decision!.play];
     begin({ kind: 'middlegame', game: { id: env.newId(), start: from, from: line.length, line } });

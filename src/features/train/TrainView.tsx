@@ -60,7 +60,7 @@ interface Props {
   puzzleAttempts: readonly PuzzleAttempt[];
   puzzlesProblem: 'failed' | 'none' | null;
   onPunish: (variation: VariationId | 'all') => void;
-  onMiddlegame: (start: MiddlegameStart) => void;
+  onMiddlegame: (start: MiddlegameStart | 'random') => void;
   onSettings: (settings: Settings) => void;
 }
 

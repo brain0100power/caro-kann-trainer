@@ -108,7 +108,7 @@ White leaves the repertoire with a mistake and Black has to find the way to prof
 
 ## Middlegame
 
-A game against the engine from the end of a main line. After a move that loses at least 1.2 pawns the trainer stops and offers to take it back, unless the game was already lost or stays won. Nothing is recorded.
+A game against the engine from the end of a main line, chosen by the user or at random from the selected variations (never the same one twice in a row). After a move that loses at least 1.2 pawns the trainer stops and offers to take it back, unless the game was already lost or stays won. Nothing is recorded.
 
 ## Moves that are not the repertoire move
 

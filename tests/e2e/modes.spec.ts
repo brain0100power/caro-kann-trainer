@@ -127,11 +127,25 @@ test('a wrong move gets a second try and does not count as solved', async ({ pag
   await expect(feedback(page)).toContainText('Skipped');
 });
 
+test('starts a random middlegame, each time another one', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByLabel('Position')).toHaveValue('random');
+  let before = '';
+  for (let i = 0; i < 3; i++) {
+    await button(page, 'Start middlegame').click();
+    await expect(page.getByTestId('goals')).toContainText('Your plan');
+    const now = await line(page);
+    expect(now).not.toBe(before);
+    before = now;
+    await button(page, 'End game').click();
+  }
+});
+
 test('plays a middlegame against the engine', async ({ page }) => {
   test.setTimeout(150_000);
   await page.goto('./');
   await page.getByLabel('Strength of the computer').selectOption('1000');
-  await page.getByLabel('Position').selectOption({ index: 1 });
+  await page.getByLabel('Position').selectOption({ label: 'The lonely e5-pawn' });
   await button(page, 'Start middlegame').click();
   await expect(page.getByTestId('goals')).toContainText('Your plan');
   await expect(feedback(page)).toContainText('Your move', { timeout: 60_000 });

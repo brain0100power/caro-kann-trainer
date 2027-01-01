@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { START_FEN, playMove } from '../../src/chess/position';
 import type { Score, SearchOptions } from '../../src/engine/uci';
 import { chooseMove, evaluate, isBlunder, lossOf, type Search } from '../../src/middlegame/opponent';
-import { middlegames } from '../../src/middlegame/positions';
+import { middlegames, randomMiddlegame } from '../../src/middlegame/positions';
 import { buildGraph } from '../../src/repertoire/graph';
 import { repertoireSpec } from '../../src/repertoire/index';
 import { seeded } from '../helpers';
@@ -59,6 +59,20 @@ describe('computer opponent', () => {
   it('has no move when the game is over', async () => {
     expect(await chooseMove(answer([]).search, START_FEN, 800, () => 0, signal)).toBeNull();
     expect(await evaluate(answer([]).search, START_FEN, 1, signal)).toEqual({ cp: 0, best: null });
+  });
+});
+
+describe('a random middlegame', () => {
+  const draw = (variations: Parameters<typeof randomMiddlegame>[0], last: string | null) => Array.from({ length: 50 }, (_, i) => randomMiddlegame(variations, last, () => i / 50));
+  it('can be any position of the chosen variations, except the last one', () => {
+    const fantasy = middlegames.filter((m) => m.variation === 'fantasy');
+    expect(new Set(draw(['fantasy'], null))).toEqual(new Set(fantasy));
+    expect(draw(['fantasy'], fantasy[0]!.from)).not.toContain(fantasy[0]);
+    expect(new Set(draw(middlegames.map((m) => m.variation), null)).size).toBe(middlegames.length);
+  });
+  it('repeats the only position there is', () => {
+    const only = middlegames.find((m) => m.variation === 'two-knights')!;
+    expect(draw(['two-knights'], only.from)[0]).toBe(only);
   });
 });
 

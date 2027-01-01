@@ -13,7 +13,7 @@ interface Props {
   /** Why no exercises were started. */
   puzzlesProblem: 'failed' | 'none' | null;
   onPunish: (variation: VariationId | 'all') => void;
-  onMiddlegame: (start: MiddlegameStart) => void;
+  onMiddlegame: (start: MiddlegameStart | 'random') => void;
   onSettings: (settings: Settings) => void;
 }
 
@@ -22,7 +22,7 @@ const LEVELS = [600, 800, 1000, 1200, 1400, 1600, 1800, 2000, 2200, 2500, LIMITS
 /** Start page: Punish and middlegames. */
 export function OtherModes({ graph, settings, rating, puzzleAttempts, puzzlesProblem, onPunish, onMiddlegame, onSettings }: Props) {
   const [variation, setVariation] = useState<VariationId | 'all'>('all');
-  const [from, setFrom] = useState(middlegames[0]!.from);
+  const [from, setFrom] = useState('random');
   const solved = [...solvedPuzzles(puzzleAttempts)].filter((id) => !id.startsWith('own:')).length;
   return (
     <>
@@ -49,6 +49,7 @@ export function OtherModes({ graph, settings, rating, puzzleAttempts, puzzlesPro
         <div className="field">
           <label htmlFor="middlegame-start">Position</label>
           <select id="middlegame-start" value={from} onChange={(e) => setFrom(e.target.value)}>
+            <option value="random">{settings.variations.length === graph.variations.length ? 'Random' : 'Random, from the variations selected in the settings'}</option>
             {graph.variations.map((v) => (
               <optgroup key={v.id} label={v.name}>
                 {middlegames.filter((m) => m.variation === v.id).map((m) => <option key={m.from} value={m.from}>{m.title}</option>)}
@@ -63,7 +64,7 @@ export function OtherModes({ graph, settings, rating, puzzleAttempts, puzzlesPro
             {LEVELS.map((n) => <option key={n} value={n}>About {n}</option>)}
           </select>
         </div>
-        <button onClick={() => onMiddlegame(middlegames.find((m) => m.from === from)!)}>Start middlegame</button>
+        <button onClick={() => onMiddlegame(middlegames.find((m) => m.from === from) ?? 'random')}>Start middlegame</button>
       </section>
     </>
   );
