@@ -14,7 +14,7 @@ Updated: 2027-01-01
 - **Not checked for real:** the Lichess sign-in, statistics of Lichess players and the Lichess game import need the owner's account. Automated tests use stand-ins.
 - **Review:** chess-expert read the 35 new positions (8 texts corrected). training-qa reviewed backup and restore (1 critical, 1 high, 2 medium, 3 low findings, all corrected and mostly covered by new tests). The corrections were not reviewed again.
 - **Limits:** difficulty of Punish exercises and strength of the computer are approximate. A running session, Punish series or middlegame is not resumed after a reload; results are saved. No test with a real screen reader. Progress is not synchronized between devices.
-- **Defects:** none known.
+- **Defects:** none known in the app. One browser test run on GitHub failed for an unknown reason (commit d3a4783, 2027-01-01); the log needs a sign-in. The next run passed, and so did 272 repeated tests on two processor cores. Failures now appear as public notes on the run, so the next one can be identified.
 - **Blocking:** nothing.
 
 ## Next task
