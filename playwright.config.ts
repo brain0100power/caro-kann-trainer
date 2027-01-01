@@ -7,6 +7,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   workers: 4,
+  // On GitHub, failures also appear as notes that can be read without signing in.
+  reporter: process.env.CI ? [['github'], ['list']] : 'list',
   use: { baseURL: url, trace: 'retain-on-failure' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
