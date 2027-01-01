@@ -59,7 +59,8 @@ export function Board({ fen, orientation, lastMove, highlight, arrow = false, di
         position: fen,
         boardOrientation: orientation,
         squareStyles,
-        animationDurationInMs: 150,
+        // Black's own moves arrive just before they hit the board (see Hit.tsx).
+        animationDurationInMs: sideToMove(fen) === 'w' ? 70 : 150,
         allowDrawingArrows: false,
         arrows: arrow && lastMove ? [{ startSquare: lastMove.from, endSquare: lastMove.to, color: '#3c9a6a' }] : [],
         allowDragging: !disabled,

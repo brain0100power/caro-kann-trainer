@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { Chess } from 'chess.js';
 import { playMove } from '../../src/chess/position';
 import { buildGraph } from '../../src/repertoire/graph';
 import { repertoireSpec } from '../../src/repertoire/index';
@@ -86,73 +87,90 @@ test('the daily training is filled up and offers more when it is done', async ({
     await solve(page);
     await button(page, 'Continue').click();
   }
-  await expect(page.getByRole('heading', { name: 'Perfect session!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Every move from memory' })).toBeVisible();
   await expect(page.getByTestId('rewards')).toContainText('3 in a row');
   await button(page, 'Done').click();
   await expect(page.getByTestId('all-done')).toBeVisible();
   await expect(page.getByTestId('plan')).toContainText('3 extra exercises');
-  await expect(page.getByTestId('streaks')).toContainText('1 training day');
+  await expect(page.getByTestId('days')).toContainText('1 day trained');
   await button(page, 'Train more').click();
   await expect(page.getByTestId('progress')).toHaveText('Exercise 1 of 3');
 });
 
-test('celebrates correct moves with sound, a burst and a run', async ({ page }) => {
+test('a correct move hits the board, and five in a row complete a phrase', async ({ page }) => {
   await countTones(page);
   await page.goto('./');
   await button(page, 'Start training').click();
-  await solve(page);
-  await expect(page.getByTestId('celebration')).toBeAttached();
-  await expect(page.getByTestId('combo')).toHaveCount(0);
-  const first = await tones(page);
-  expect(first).toBeGreaterThan(2);
-  for (let i = 2; i <= 5; i++) {
-    await button(page, 'Continue').click();
+  await expect(page.getByTestId('phrase')).toHaveAttribute('data-filled', '0');
+  await page.evaluate(() => {
+    const w = window as unknown as { shift: number };
+    w.shift = 0;
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries()) w.shift += (e as unknown as { value: number }).value;
+    }).observe({ type: 'layout-shift' });
+  });
+  for (let i = 1; i <= 5; i++) {
     await solve(page);
-    await expect(page.getByTestId('combo')).toHaveText(`${i} in a row${i === 5 ? '!' : ''}`);
+    await expect(page.getByTestId('hit')).toHaveAttribute('data-kind', 'clean');
+    await expect(page.getByTestId('phrase')).toHaveAttribute('data-filled', String(i));
+    await expect(page.getByTestId('combo')).toHaveCount(i >= 2 ? 1 : 0);
+    if (i < 5) await button(page, 'Continue').click();
   }
-  await expect(page.getByTestId('celebration')).toHaveClass(/big/);
-  // Particles at the edge of the screen must not make the page larger.
-  const size = () => page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.scrollHeight]);
-  const normal = await size();
-  await page.addStyleTag({ content: '.celebration .origin { left: 100% !important; top: 100% !important; } .celebration i { animation: none !important; transform: translate(90rem, 90rem) !important; }' });
-  expect(await size()).toEqual(normal);
-  // The decoration must not block the board.
-  expect(await page.getByTestId('celebration').evaluate((e) => getComputedStyle(e).pointerEvents)).toBe('none');
+  await expect(page.getByTestId('combo')).toHaveText('5 in a row');
+  expect(await tones(page)).toBeGreaterThan(20);
+  await expect(page.getByTestId('strip').locator('.clean')).toHaveCount(5);
+  // The decoration must not block the board or make the page larger.
+  const target = await page.getByTestId('hit').locator('.target').boundingBox();
+  expect(await page.evaluate(([x, y]) => document.elementFromPoint(x!, y!)?.closest('[data-square]') !== null, [target!.x + target!.width / 2, target!.y + target!.height / 2])).toBe(true);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
+  await button(page, 'Continue').click();
+  await expect(page.getByTestId('phrase')).toHaveAttribute('data-filled', '0');
 });
 
-test('points add up, survive a reload and are shown at the end', async ({ page }) => {
+test('a wrong move is marked, breaks the run, and help is rewarded less', async ({ page }) => {
   await page.goto('./');
-  await expect(page.getByTestId('level')).toHaveCount(0);
+  await button(page, 'Start training').click();
+  await solve(page);
+  await button(page, 'Continue').click();
+  await expect(page.getByTestId('phrase')).toHaveAttribute('data-filled', '1');
+  const { node } = await current(page);
+  const accepted = [node.decision!.play, ...(node.decision!.also ?? []).map((a) => a.move)];
+  await page.getByLabel(/type a move/).fill(new Chess(node.fen).moves().find((san) => !accepted.includes(san))!);
+  await button(page, 'Play').click();
+  await expect(page.getByTestId('miss')).toBeAttached();
+  await expect(page.getByTestId('phrase')).toHaveAttribute('data-filled', '0');
+  await solve(page);
+  await expect(page.getByTestId('hit')).toHaveAttribute('data-kind', 'helped');
+  await expect(page.getByTestId('strip').locator('.helped')).toHaveCount(1);
+});
+
+test('a session ends with its replay and the map, which survive a reload', async ({ page }) => {
+  await page.goto('./');
+  await expect(page.getByTestId('map-summary')).toContainText('0 of');
   await settings(page, async () => {
     await setNumber(page, /New positions, at most/, 3);
     await setNumber(page, /Exercises, at least/, 3);
   });
   await button(page, 'Start training').click();
-  await expect(page.getByTestId('level')).toContainText('Level 1 Pawn');
   for (let i = 0; i < 3; i++) {
     await solve(page);
-    await expect(page.getByTestId('level')).toContainText(/\+\d+ points/);
-    if (i === 2) await expect(page.getByTestId('heat')).toBeAttached();
     await button(page, 'Continue').click();
   }
-  // 10 + 11 + 12, or more if an answer was lucky.
-  const points = parseInt((await page.getByTestId('session-points').textContent())!);
-  expect(points).toBeGreaterThanOrEqual(33);
-  await expect(page.locator('.points')).toContainText(`+${points}`);
-  await expect(page.getByTestId('confetti')).toBeAttached();
-  await expect(page.getByTestId('today')).toContainText(`Today: ${points} points`);
+  await expect(page.getByTestId('replay')).toHaveClass(/done/);
+  await expect(page.getByTestId('replay').locator('.strip .clean')).toHaveCount(3);
+  await expect(page.getByTestId('moved')).toHaveText('3 positions moved up');
   await button(page, 'Done').click();
   await page.reload();
-  await expect(page.getByTestId('streaks')).toContainText(`${points} points today`);
+  await expect(page.getByTestId('map-summary')).toContainText('3 of');
 });
 
-test('text over the board goes away, also with reduced motion', async ({ page }) => {
+test('the board is free again after a celebration, also with reduced motion', async ({ page }) => {
   for (const reducedMotion of ['no-preference', 'reduce'] as const) {
     await page.emulateMedia({ reducedMotion });
     await page.goto('./');
     await button(page, 'Start training').click();
     await solve(page);
-    await expect(page.locator('.gain')).toHaveCSS('opacity', '0');
+    await expect.poll(() => page.getByTestId('hit').evaluate((e) => [...e.querySelectorAll('.wave, .target, .veil i, .word')].filter((x) => x.checkVisibility({ opacityProperty: true })).length)).toBe(0);
     await button(page, 'End session').click();
     await button(page, 'Done').click();
   }
@@ -169,8 +187,8 @@ test('sound and celebration can be switched off', async ({ page }) => {
   await solve(page);
   await button(page, 'Continue').click();
   await solve(page);
-  await expect(page.getByTestId('celebration')).toHaveCount(0);
-  for (const id of ['combo', 'level', 'heat']) await expect(page.getByTestId(id)).toHaveCount(0);
+  await expect(page.getByTestId('hit')).toHaveCount(0);
+  for (const id of ['combo', 'phrase', 'strip']) await expect(page.getByTestId(id)).toHaveCount(0);
   expect(await tones(page)).toBe(0);
 });
 

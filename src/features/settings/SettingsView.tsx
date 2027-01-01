@@ -103,7 +103,7 @@ export function SettingsView({ settings: s, graph, lichess, now, clock, backup, 
         <Select label="Sound" value={s.sound} onChange={(sound) => set({ sound })} options={[['off', 'Off'], ['quiet', 'Quiet'], ['normal', 'Normal']]} />
         <label className="check">
           <input type="checkbox" checked={s.celebrate} onChange={(e) => set({ celebrate: e.target.checked })} />
-          Celebrate correct moves and show streaks
+          Celebrate correct moves and show progress
         </label>
       </fieldset>
 

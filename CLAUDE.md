@@ -42,7 +42,7 @@ TypeScript stays on 6.0.x until typescript-eslint supports 7.
 - Never call a move bad merely because it is outside the repertoire.
 - Never invent statistics, evaluations or sources.
 - Notes in `outside` and `mistakes` appear before a retry, so they must not name an accepted move.
-- Sounds and rewards never influence scheduling or statistics. Points are derived from results and never stored.
+- Sounds and rewards never influence scheduling or statistics. Grades of answers are derived from results and never stored. Rules in `docs/LEARNING.md`.
 - Results of Punish and of own-game exercises are stored apart and never influence scheduling or repertoire statistics.
 - Attempts are append-only. Repeats and skips never count in statistics.
 - Database changes get a new version block in `src/storage/store.ts`; never edit a released one.
@@ -57,6 +57,6 @@ TypeScript stays on 6.0.x until typescript-eslint supports 7.
 
 - The user is fine with the main session running on Opus. Subagents stay on Sonnet or Haiku. No paid extra usage unless the user agrees.
 - At most two subagents at once, normally one specialist review per milestone, with a narrow scope.
-- `chess-expert` for chess content, `training-qa` for learning logic and persistence, `utility-worker` for mechanical work only. They report; the main session makes the changes.
+- `chess-expert` for chess content, `training-qa` for learning logic and persistence, `reward-expert` for rewards, sounds and motion, `utility-worker` for mechanical work only. They report; the main session makes the changes.
 - Do not commit or push unless the user asks. Never force-push.
 - Never disable a failing test. Update `docs/STATUS.md` after meaningful changes.

@@ -34,8 +34,10 @@ describe('generated exercises', () => {
     }
   });
 
-  it('only contain legal moves, with Black to find them', () => {
-    for (const p of puzzles) {
+  // One test per variation, because checking all of them takes several seconds.
+  const variations = [...new Set(puzzles.map((p) => p.variation))];
+  it.each(variations)('only contain legal moves, with Black to find them: %s', (variation) => {
+    for (const p of puzzles.filter((q) => q.variation === variation)) {
       const chess = new Chess();
       for (const san of p.line) chess.move(san);
       expect(chess.turn(), p.id).toBe('w');

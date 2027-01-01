@@ -33,4 +33,6 @@
 30. **The board is hidden from screen readers** and replaced by a description in words. The board library offers 32 unnamed buttons, each a stop for the Tab key. Moves can be typed in every mode.
 31. **Content security policy** in the built page: only own scripts, connections only to Lichess and chess.com. It protects the stored Lichess sign-in.
 32. **The deployment job runs only when GitHub Pages is enabled,** so the checks stay green until the owner decides.
-33. **Points and levels are derived from the results,** like the memory. They need no database change or new backup format, and changed rules apply to the whole history. Points favour what helps learning: unaided first looks, fixed mistakes and mastered positions. One switch in the settings turns all of it off.
+33. **Points and levels were built and removed again.** The owner did not like them. They were the same for every answer and said nothing about the opening.
+34. **Rewards follow the strength of the recall.** A reward-expert agent designed the system: common answers get a short, physical hit, and rare events (a fixed mistake, a mastered position, the end of a combination) get more. Its sources support surprise over repetition, medium over extreme effects, and information over points; that this holds for this app is its judgment. All timings, colors and notes are design choices.
+35. **The wave of light is one 8 × 8 pixel canvas,** scaled up. With 64 separately animated squares a slowed-down phone profile stood still for over a second.

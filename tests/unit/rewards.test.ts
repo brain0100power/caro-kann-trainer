@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { Outcome } from '../../src/training/exercise';
-import { pieceSound, rewardSound } from '../../src/components/sound';
-import { bestCombo, countPoints, currentCombo, dayStreak, heatOf, isLucky, levelOf, pointsToday } from '../../src/training/rewards';
+import { pieceSound, tierSound } from '../../src/components/sound';
+import { bestCombo, currentCombo, daysTrained, gradeAnswers, markOf, movedUp, phraseOf, strengthOf } from '../../src/training/rewards';
+import { replayAttempts } from '../../src/learning/memory';
 import type { Session } from '../../src/training/session';
 import { at, attempt } from '../helpers';
 
@@ -29,118 +30,83 @@ describe('runs of correct answers', () => {
   });
 });
 
-describe('training days in a row', () => {
-  const days = (...list: number[]) => list.map((d) => attempt('p', at(d), 'unaided'));
-  it('counts up to today, or up to yesterday before the first exercise', () => {
-    expect(dayStreak(days(1, 2, 3), at(3, 20))).toBe(3);
-    expect(dayStreak(days(1, 2, 3), at(4, 8))).toBe(3);
-    expect(dayStreak(days(1, 2, 3), at(5))).toBe(0);
-    expect(dayStreak(days(1, 3, 4), at(4))).toBe(2);
-    expect(dayStreak([], at(1))).toBe(0);
-  });
+it('training days only ever grow', () => {
+  expect(daysTrained([])).toBe(0);
+  expect(daysTrained([1, 1, 2, 9].map((d) => ({ at: at(d) })))).toBe(3);
 });
 
-/** Ids decide about luck, so these tests choose them. */
-const ids = (lucky: boolean) => Array.from({ length: 2000 }, (_, i) => `id${i}`).filter((id) => isLucky(id) === lucky);
-const plain = ids(false);
-let used = 0;
-const look = (position: string, when: number, outcome: Outcome, extra: Parameters<typeof attempt>[3] = {}) => attempt(position, when, outcome, { id: plain[used++]!, ...extra });
-const last = (list: ReturnType<typeof look>[]) => countPoints(list, []).rewards.get(list.at(-1)!.id)!;
+describe('grades', () => {
+  const graded = (...list: ReturnType<typeof attempt>[]) => {
+    const grades = gradeAnswers(list);
+    return list.map((a) => grades.get(a.id)!);
+  };
+  const tiers = (...list: ReturnType<typeof attempt>[]) => graded(...list).map((g) => g.tier);
 
-describe('points', () => {
-  it('grow with the run and stop growing at a limit', () => {
-    const list = Array.from({ length: 13 }, (_, i) => look(`p${i}`, at(1) + i, 'unaided'));
-    const { rewards, total } = countPoints(list, []);
-    const points = list.map((a) => rewards.get(a.id)!.points);
-    expect(points).toEqual([10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 20, 20]);
-    expect(total).toBe(205);
+  it('depend on help', () => {
+    expect(tiers(...(['unaided', 'hinted', 'retried', 'failed', 'skipped'] as const).map((o, i) => attempt(`p${i}`, at(1) + i, o)))).toEqual(['clean', 'helped', 'helped', 'none', 'none']);
   });
 
-  it('are small with help and after a wrong move, and none for a shown answer or a skip', () => {
-    const list = (['hinted', 'retried', 'failed', 'skipped'] as const).map((o, i) => look(`q${i}`, at(1) + i, o));
-    const { rewards } = countPoints(list, []);
-    expect(list.map((a) => rewards.get(a.id)!.points)).toEqual([3, 3, 0, 0]);
+  it('are lowest for what was seen earlier the same day', () => {
+    expect(tiers(attempt('p', at(1), 'unaided'), attempt('p', at(1) + 1, 'unaided'), attempt('p', at(2), 'unaided'))).toEqual(['clean', 'echo', 'clean']);
+    expect(tiers(attempt('p', at(1), 'failed'), attempt('p', at(1) + 1, 'unaided', { repeat: true }))).toEqual(['none', 'echo']);
+    expect(tiers(attempt('p', at(1), 'skipped'), attempt('p', at(1) + 1, 'unaided'))).toEqual(['none', 'echo']);
   });
 
-  it('cannot be collected by answering the same position again on the same day', () => {
-    const first = look('p', at(1), 'unaided');
-    expect(last([first, look('p', at(1) + 1, 'unaided', { sessionId: 'b' })]).points).toBe(3);
-    expect(last([first, look('p', at(1) + 1, 'unaided', { repeat: true })])).toMatchObject({ points: 3, run: 1, highlights: [] });
-    expect(last([first, look('p', at(1) + 1, 'hinted')]).points).toBe(0);
-    expect(last([look('p', at(1), 'skipped'), look('p', at(1) + 1, 'unaided')]).points).toBe(3);
-    expect(last([first, look('p', at(2), 'unaided', { sessionId: 'b' })]).points).toBe(10);
+  it('praise a fixed mistake once, and then remember the trouble', () => {
+    const list = graded(attempt('p', at(1), 'failed'), attempt('p', at(2), 'unaided'), attempt('p', at(3), 'unaided'));
+    expect(list.map((g) => g.tier)).toEqual(['none', 'fixed', 'hard']);
+    expect(list[2]!.reason).toBe('trouble');
   });
 
-  it('are tripled for a lucky answer, about one in ten', () => {
-    const a = look('p', at(1), 'unaided', { id: ids(true)[0]! });
-    expect(last([a])).toMatchObject({ points: 30, highlights: ['lucky'] });
-    expect(last([{ ...a, outcome: 'hinted' }])).toMatchObject({ points: 3, highlights: [] });
-    expect(ids(true).length).toBeGreaterThan(140);
-    expect(ids(true).length).toBeLessThan(260);
+  it('call a recall after a long time hard, and say how long it was', () => {
+    expect(graded(...[1, 4, 16, 76].map((d) => attempt('p', at(d), 'unaided'))).at(-1)).toEqual({ tier: 'hard', reason: { days: 60 } });
   });
 
-  it('include Punish, with a run of its own', () => {
-    const move = look('p', at(1), 'unaided');
-    const puzzle = { id: plain[used++]!, sessionId: 'x', puzzleId: 'z', at: at(1) + 1, outcome: 'unaided' as const };
-    const { rewards, total } = countPoints([move], [puzzle]);
-    expect(rewards.get(puzzle.id)).toMatchObject({ points: 15, run: 1 });
-    expect(total).toBe(25);
+  it('notice the moment a position is mastered, only once', () => {
+    const list = tiers(...[1, 4, 16, 60, 200].map((d) => attempt('p', at(d), 'unaided')));
+    expect(list.filter((x) => x === 'mastered')).toHaveLength(1);
   });
 
   it('do not depend on the order in which attempts were stored', () => {
-    const list = Array.from({ length: 8 }, (_, i) => look(`p${i % 5}`, at(1 + (i % 3)) + i, i % 4 === 3 ? 'failed' : 'unaided'));
-    expect(countPoints([...list].reverse(), []).total).toBe(countPoints(list, []).total);
-  });
-
-  it('are summed up per training day', () => {
-    const list = [look('p', at(1), 'unaided'), look('p', at(2), 'unaided', { sessionId: 'b' }), look('q', at(2) + 1, 'unaided', { sessionId: 'b' })];
-    expect(pointsToday(countPoints(list, []), at(2, 20))).toEqual({ points: 21, best: true });
-    expect(pointsToday(countPoints(list, []), at(3))).toEqual({ points: 0, best: false });
-    expect(pointsToday(countPoints(list.slice(0, 1), []), at(1, 20))).toEqual({ points: 10, best: false });
+    const list = [1, 2, 5, 30].map((d, i) => attempt('p', at(d), i === 1 ? 'failed' : 'unaided'));
+    const [a, b] = [gradeAnswers(list), gradeAnswers([...list].reverse())];
+    for (const { id } of list) expect(b.get(id)).toEqual(a.get(id));
   });
 });
 
-describe('special moments', () => {
-  it('a fixed mistake', () => {
-    const list = [look('p', at(1), 'failed'), look('p', at(2), 'unaided', { sessionId: 'b' })];
-    expect(last(list)).toMatchObject({ points: 20, highlights: ['fixed'] });
-    expect(last([...list, look('p', at(6), 'unaided', { sessionId: 'c' })]).highlights).not.toContain('fixed');
+describe('the repertoire map', () => {
+  it('lights up with the memory and never dims by itself', () => {
+    const days = [1, 4, 16];
+    const states = days.map((_, i) => strengthOf(replayAttempts(days.slice(0, i + 1).map((d) => attempt('p', at(d), 'unaided'))).get('p')));
+    expect(strengthOf(undefined)).toBe('new');
+    expect(states[0]).toBe('seen');
+    expect(states[2]).toBe('mastered');
   });
 
-  it('a mastered position, only once', () => {
-    const list = [1, 4, 16, 60, 200].map((d, i) => look('p', at(d), 'unaided', { sessionId: `s${i}` }));
-    const { rewards } = countPoints(list, []);
-    expect(list.filter((a) => rewards.get(a.id)!.highlights.includes('mastered'))).toHaveLength(1);
+  it('shows what a session has improved', () => {
+    const list = [attempt('p', at(1), 'unaided', { sessionId: 'a' }), attempt('q', at(2), 'unaided', { sessionId: 'b' }), attempt('r', at(2), 'failed', { sessionId: 'b' }), attempt('p', at(2) + 1, 'failed', { sessionId: 'b' })];
+    expect([...movedUp(list, 'b')]).toEqual(['q']);
+  });
+});
+
+describe('a run', () => {
+  it('fills five segments and starts again one round higher', () => {
+    expect([0, 4, 5, 12].map(phraseOf)).toEqual([{ filled: 0, round: 0 }, { filled: 4, round: 0 }, { filled: 0, round: 1 }, { filled: 2, round: 2 }]);
   });
 
-  it('every fifth move of a run, or a new record', () => {
-    const run = (session: string, day: number, n: number) => Array.from({ length: n }, (_, i) => look(`p${i}`, at(day) + i, 'unaided', { sessionId: session }));
-    const list = [...run('a', 1, 6), ...run('b', 2, 8)];
-    const { rewards } = countPoints(list, []);
-    const seen = list.map((a) => rewards.get(a.id)!.highlights.find((h) => h === 'record' || h === 'run') ?? '');
-    expect(seen).toEqual(['', '', '', '', 'record', '', '', '', '', '', 'run', '', 'record', '']);
+  it('ends a phrase with a chord, unless something rarer happens', () => {
+    expect(tierSound('clean', 4)).toBe('clean');
+    expect(tierSound('clean', 5)).toBe('phrase');
+    expect(tierSound('hard', 10)).toBe('phrase');
+    expect(tierSound('fixed', 5)).toBe('big');
+    expect(tierSound('echo', 5)).toBe('echo');
+    expect(tierSound('helped', 0)).toBe('helped');
   });
 
-  it('a new level', () => {
-    expect([0, 99, 100, 299, 300, 600, 1000].map((n) => levelOf(n).level)).toEqual([1, 1, 2, 2, 3, 4, 5]);
-    expect(levelOf(150)).toEqual({ level: 2, rank: 'Pawn', into: 50, size: 200 });
-    expect(levelOf(1000).rank).toBe('Knight');
-    const list = Array.from({ length: 9 }, (_, i) => look(`p${i}`, at(1) + i, 'unaided'));
-    const { rewards } = countPoints(list, []);
-    expect(list.filter((a) => rewards.get(a.id)!.highlights[0] === 'level').map((a) => rewards.get(a.id)!.total)).toEqual([108]);
-  });
-
-  it('heat up the run', () => expect([0, 2, 3, 5, 9, 10, 30].map(heatOf)).toEqual([0, 0, 1, 2, 2, 3, 3]));
+  it('is marked by what the answers proved', () => expect((['mastered', 'fixed', 'hard', 'clean', 'echo', 'helped', 'none'] as const).map(markOf)).toEqual(['big', 'big', 'hard', 'clean', 'clean', 'helped', 'none']));
 });
 
 describe('sounds', () => {
-  it('follow the most important moment', () => {
-    expect(rewardSound(undefined)).toEqual(['correct', 0]);
-    expect(rewardSound({ run: 4, highlights: [] })).toEqual(['correct', 3]);
-    expect(rewardSound({ run: 10, highlights: ['run', 'lucky'] })).toEqual(['special', 0]);
-    expect(rewardSound({ run: 10, highlights: ['run'] })).toEqual(['milestone', 1]);
-    expect(rewardSound({ run: 5, highlights: ['level', 'record'] })).toEqual(['levelup', 0]);
-  });
 
   it('differ for moves, captures and checks', () => {
     expect(['e4', 'O-O', 'Nxe4', 'exd5', 'Qa5+', 'Bxf2+', 'Qh4#'].map(pieceSound)).toEqual(['move', 'move', 'capture', 'capture', 'check', 'check', 'check']);

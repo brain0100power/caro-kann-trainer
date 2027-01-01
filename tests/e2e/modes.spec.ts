@@ -92,6 +92,7 @@ test('punishes a mistake from the first to the last move', async ({ page }) => {
     await type(page, step.accept[0]!);
   }
   await expect(feedback(page)).toContainText('Punished! Exactly right.');
+  await expect(page.getByTestId('hit')).toHaveAttribute('data-kind', 'blow');
   await expect(page.getByTestId('solution')).toContainText(puzzle.better);
   await button(page, 'Continue').click();
   await expect(page.getByTestId('progress')).toHaveText('Punish 2 of 15');
@@ -106,7 +107,7 @@ test('punishes a mistake from the first to the last move', async ({ page }) => {
   await expect(page.getByTestId('punish-level')).toContainText('Solved so far: 1.');
   await page.reload();
   await expect(page.getByTestId('punish-level')).toContainText('Solved so far: 1.');
-  await expect(page.getByTestId('streaks')).toContainText('1 training day');
+  await expect(page.getByTestId('days')).toContainText('1 day trained');
 });
 
 test('a wrong move gets a second try and does not count as solved', async ({ page }) => {

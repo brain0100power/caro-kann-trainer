@@ -1,100 +1,148 @@
 import type { Volume } from '../settings/settings';
-import { MILESTONE, type Reward } from '../training/rewards';
+import { MILESTONE, type Tier } from '../training/rewards';
 
-export type SoundName = PieceSound | 'correct' | 'milestone' | 'special' | 'levelup' | 'wrong' | 'finish';
 export type PieceSound = 'move' | 'capture' | 'check';
+export type SoundName =
+  | PieceSound
+  | 'wrong'
+  /** Correct moves, from weak to strong. */
+  | 'helped' | 'echo' | 'clean' | 'hard' | 'phrase' | 'big' | 'blow'
+  /** Replay of a session: a note for a recalled move, a tick for the others, a chord at the end. */
+  | 'note' | 'tick' | 'chord';
 export const pieceSound = (san: string): PieceSound => (/[+#]/.test(san) ? 'check' : san.includes('x') ? 'capture' : 'move');
-/** `step` raises the pitch, so that a run of correct answers climbs. */
-export type PlaySound = (name: SoundName, volume: Volume, step?: number) => void;
 
-/** The sound for a correct answer. Without a reward, it is a plain one. */
-export function rewardSound(reward: Pick<Reward, 'highlights' | 'run'> | undefined): [SoundName, number] {
-  const has = (...list: Reward['highlights']) => reward?.highlights.some((h) => list.includes(h));
-  const run = reward?.run ?? 0;
-  if (has('level')) return ['levelup', 0];
-  if (has('mastered', 'fixed', 'lucky')) return ['special', 0];
-  if (has('record', 'run')) return ['milestone', Math.floor(run / MILESTONE) - 1];
-  return ['correct', Math.max(run - 1, 0)];
+export interface Cue {
+  /** Correct answers in a row, including this one. Each is the next note of a phrase. */
+  run?: number;
+  /** Delay in milliseconds. */
+  at?: number;
+}
+export type PlaySound = (name: SoundName, volume: Volume, cue?: Cue) => void;
+
+/** Time from the accepted move until the piece lands. Picture and sound wait for it together. */
+export const IMPACT_MS = 90;
+
+/** The sound for a correct answer. A rare event replaces the end of a phrase. */
+export function tierSound(tier: Tier, run: number): SoundName {
+  if (tier === 'mastered' || tier === 'fixed') return 'big';
+  if (tier === 'echo' || tier === 'helped') return tier;
+  return run > 0 && run % MILESTONE === 0 ? 'phrase' : tier === 'hard' ? 'hard' : 'clean';
 }
 
-const GAIN: Record<Volume, number> = { off: 0, quiet: 0.25, normal: 0.7 };
-/** Major pentatonic: every combination of these notes sounds pleasant. */
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
-const C5 = 523.25;
-const pitch = (step: number): number => C5 * 2 ** (SCALE[Math.min(step, SCALE.length - 1)]! / 12);
+const VOLUME: Record<Volume, number> = { off: 0, quiet: 0.3, normal: 0.8 };
+/** D major pentatonic: every combination of these notes sounds pleasant. In semitones above D5. */
+const SCALE = [0, 2, 4, 7, 9];
+const D5 = 587.33;
+const semitones = (n: number): number => 2 ** (n / 12);
+const scaleNote = (i: number): number => D5 * semitones(SCALE[i % SCALE.length]! + 12 * Math.floor(i / SCALE.length));
+const D_CHORD = [587.33, 739.99, 880, 1174.66];
+
+/** Noise that fades out: what a small room answers. */
+function impulse(ctx: BaseAudioContext): AudioBuffer {
+  const seconds = 1.2;
+  const buffer = ctx.createBuffer(2, Math.ceil(ctx.sampleRate * seconds), ctx.sampleRate);
+  for (const channel of [0, 1]) {
+    const data = buffer.getChannelData(channel);
+    for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
+  }
+  return buffer;
+}
 
 /**
  * All sounds are synthesized, so there are no files to load. Browsers allow
  * sound only after the first click or key press, which every move already is.
  */
-export function createPlayer(): PlaySound {
-  let context: AudioContext | null = null;
-  let master: AudioNode;
+export function createPlayer(createContext: () => BaseAudioContext = () => new AudioContext()): PlaySound {
+  let setup: { ctx: BaseAudioContext; dry: AudioNode; room: AudioNode } | null = null;
 
-  return (name, volume, step = 0) => {
+  const prepare = () => {
+    const ctx = createContext();
+    // Keeps many notes at once from distorting.
+    const dry = ctx.createDynamicsCompressor();
+    dry.threshold.value = -14;
+    dry.knee.value = 6;
+    dry.ratio.value = 4;
+    dry.attack.value = 0.003;
+    dry.release.value = 0.15;
+    dry.connect(ctx.destination);
+    const room = ctx.createConvolver();
+    room.buffer = impulse(ctx);
+    room.connect(dry);
+    return { ctx, dry, room };
+  };
+
+  return (name, volume, { run = 1, at = 0 } = {}) => {
     if (volume === 'off' || typeof AudioContext === 'undefined') return;
     try {
-      if (!context) {
-        context = new AudioContext();
-        // Many notes at once would otherwise distort.
-        master = context.createDynamicsCompressor();
-        master.connect(context.destination);
-      }
-      const ctx = context;
-      if (ctx.state === 'suspended') void ctx.resume().catch(() => {});
+      setup ??= prepare();
+      const { ctx, dry, room } = setup;
+      if (ctx instanceof AudioContext && ctx.state === 'suspended') void ctx.resume().catch(() => {});
       const out = ctx.createGain();
-      out.gain.value = GAIN[volume];
-      out.connect(master);
-      const start = ctx.currentTime + 0.005;
+      out.gain.value = VOLUME[volume];
+      out.connect(dry);
+      const start = ctx.currentTime + 0.005 + at / 1000;
+      const reverb = (amount: number) => {
+        const send = ctx.createGain();
+        send.gain.value = amount;
+        out.connect(send).connect(room);
+      };
 
-      const note = (frequency: number, at: number, length: number, level: number, type: OscillatorType = 'sine') => {
+      /** A tone that begins at once and fades. `to` lets it glide to another pitch. */
+      const tone = (frequency: number, when: number, length: number, level: number, { type = 'sine', to, attack = 0.004 }: { type?: OscillatorType; to?: number; attack?: number } = {}) => {
         const osc = ctx.createOscillator();
         const env = ctx.createGain();
         osc.type = type;
-        osc.frequency.value = frequency;
-        env.gain.setValueAtTime(0, start + at);
-        env.gain.linearRampToValueAtTime(level, start + at + 0.008);
-        env.gain.exponentialRampToValueAtTime(0.0001, start + at + length);
+        osc.frequency.setValueAtTime(frequency, start + when);
+        if (to) osc.frequency.exponentialRampToValueAtTime(to, start + when + length);
+        env.gain.setValueAtTime(0, start + when);
+        env.gain.linearRampToValueAtTime(level, start + when + attack);
+        env.gain.exponentialRampToValueAtTime(level / 1000, start + when + length);
         osc.connect(env).connect(out);
-        osc.start(start + at);
-        osc.stop(start + at + length + 0.02);
+        osc.start(start + when);
+        osc.stop(start + when + length + 0.02);
       };
-      const bell = (frequency: number, at: number, length: number) => {
-        note(frequency, at, length, 0.3, 'triangle');
-        note(frequency * 2, at, length * 0.6, 0.1);
-        note(frequency * 3, at, length * 0.3, 0.04);
-      };
-      /** A short, deep push that is felt more than heard. */
-      const thump = (at: number, level: number) => {
-        const osc = ctx.createOscillator();
-        const env = ctx.createGain();
-        osc.frequency.setValueAtTime(160, start + at);
-        osc.frequency.exponentialRampToValueAtTime(55, start + at + 0.12);
-        env.gain.setValueAtTime(level, start + at);
-        env.gain.exponentialRampToValueAtTime(0.0001, start + at + 0.2);
-        osc.connect(env).connect(out);
-        osc.start(start + at);
-        osc.stop(start + at + 0.22);
-      };
-      /** Quick notes running up, like glitter. */
-      const sparkle = (at: number, notes: number) => {
-        for (let i = 0; i < notes; i++) note(pitch(4 + (i % 7)) * 2, at + i * 0.045, 0.3, 0.07);
-      };
-      /** A piece touching a wooden board. */
-      const knock = (at: number, level: number, frequency: number) => {
-        const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * 0.05), ctx.sampleRate);
+      const noise = (type: BiquadFilterType, frequency: number, when: number, length: number, level: number) => {
+        const buffer = ctx.createBuffer(1, Math.ceil(ctx.sampleRate * length), ctx.sampleRate);
         const data = buffer.getChannelData(0);
-        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 6;
-        const noise = ctx.createBufferSource();
-        noise.buffer = buffer;
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * (1 - i / data.length) ** 3;
+        const source = ctx.createBufferSource();
+        source.buffer = buffer;
         const filter = ctx.createBiquadFilter();
-        filter.type = 'bandpass';
+        filter.type = type;
         filter.frequency.value = frequency;
         const env = ctx.createGain();
         env.gain.value = level;
-        noise.connect(filter).connect(env).connect(out);
-        noise.start(start + at);
-        note(190, at, 0.07, level * 0.35);
+        source.connect(filter).connect(env).connect(out);
+        source.start(start + when);
+      };
+      /** A soft stick on a wooden bar. No two hits are quite the same. */
+      const mallet = (note: number, when: number, level: number, length = 0.42) => {
+        const f = note * 2 ** ((Math.random() * 10 - 5) / 1200);
+        const l = level * 10 ** ((Math.random() * 2 - 1) / 20);
+        tone(f, when, length, l);
+        tone(4 * f, when, 0.09, l * 0.25);
+        tone(2 * f, when, 0.18, l * 0.15);
+        noise('highpass', 3000, when, 0.008, l * 0.4);
+      };
+      /** Weight for the big moments. The middle part is what the speaker of a phone can play. */
+      const hit = (level: number) => {
+        tone(180, 0, 0.16, level, { to: 90 });
+        tone(293.66, 0, 0.18, level * 0.5, { type: 'triangle' });
+        noise('lowpass', 900, 0, 0.07, level);
+      };
+      /** A piece touching a wooden board. */
+      const knock = (when: number, level: number, frequency: number) => {
+        noise('bandpass', frequency, when, 0.05, level);
+        tone(190, when, 0.07, level * 0.35);
+      };
+
+      const place = Math.max(run, 1) - 1;
+      // Long runs sound higher and fuller, not louder.
+      const round = Math.min(2, Math.floor(place / MILESTONE));
+      const lift = semitones(2 * round);
+      const note = scaleNote(place % MILESTONE) * lift;
+      const full = () => {
+        if (round >= 1) tone(note / 2, 0, 0.42, 0.14);
       };
 
       switch (name) {
@@ -107,45 +155,58 @@ export function createPlayer(): PlaySound {
           break;
         case 'check':
           knock(0, 1, 1700);
-          note(880, 0.03, 0.16, 0.22, 'triangle');
-          note(1174.7, 0.12, 0.26, 0.22, 'triangle');
+          tone(880, 0.03, 0.16, 0.14, { type: 'triangle' });
+          tone(1174.66, 0.12, 0.26, 0.14, { type: 'triangle' });
           break;
         // The sounds below are played on top of the sound of the piece.
-        case 'correct':
-          thump(0.04, 0.5);
-          bell(pitch(Math.min(step, 8)), 0.05, 0.35);
-          bell(pitch(Math.min(step, 8) + 2), 0.13, 0.5);
-          if (step >= 2) sparkle(0.2, Math.min(step, 6));
+        case 'clean':
+          reverb(round >= 2 ? 0.35 : 0.15);
+          mallet(note, 0, 0.55);
+          full();
           break;
-        case 'milestone':
-          // Longer runs sound higher and end in more glitter.
-          thump(0.04, 0.6);
-          [0, 2, 3, 5, 7].forEach((n, i) => bell(pitch(n + Math.min(step, 2)), 0.05 + i * 0.075, 0.55));
-          thump(0.45, 0.8);
-          [5, 7, 8].forEach((n) => bell(pitch(n), 0.45, 1.1));
-          sparkle(0.55, 6 + 3 * Math.min(step, 3));
+        case 'hard':
+          reverb(0.4);
+          mallet(note, 0, 0.52);
+          mallet(note * 1.5, 0.07, 0.3);
+          full();
           break;
-        case 'special':
-          thump(0.04, 0.6);
-          [3, 5, 6, 8].forEach((n, i) => bell(pitch(n), 0.05 + i * 0.06, 0.5));
-          sparkle(0.3, 10);
+        case 'phrase':
+          reverb(0.4);
+          D_CHORD.forEach((f, i) => mallet(f * lift, i * 0.018, 0.22, 0.7));
+          full();
           break;
-        case 'levelup':
-          [0, 0, 0].forEach((n, i) => { thump(0.05 + i * 0.12, 0.6); bell(pitch(n), 0.05 + i * 0.12, 0.25); });
-          thump(0.45, 0.9);
-          [0, 2, 3, 5].forEach((n) => bell(pitch(n), 0.45, 0.7));
-          thump(0.85, 0.9);
-          [2, 3, 5, 7].forEach((n) => bell(pitch(n), 0.85, 1.8));
-          sparkle(1, 14);
+        case 'big':
+          reverb(0.45);
+          hit(0.5);
+          [587.33, 880, 1174.66, 1479.98].forEach((f, i) => mallet(f, [0, 0.08, 0.16, 0.3][i]!, 0.28, i === 3 ? 1.2 : 0.6));
+          break;
+        case 'blow':
+          reverb(0.45);
+          hit(0.62);
+          [293.66, ...D_CHORD].forEach((f) => mallet(f, 0.09, 0.22, 1.4));
+          break;
+        case 'echo':
+          reverb(0.15);
+          mallet(note, 0, 0.24);
+          break;
+        case 'helped':
+          tone(D5, 0, 0.25, 0.14, { type: 'triangle' });
           break;
         case 'wrong':
-          knock(0, 0.6, 900);
-          note(233, 0.05, 0.22, 0.22, 'triangle');
-          note(185, 0.17, 0.32, 0.22, 'triangle');
+          noise('bandpass', 600, 0, 0.03, 0.4);
+          tone(196, 0, 0.12, 0.2, { type: 'triangle' });
           break;
-        case 'finish':
-          [0, 2, 3, 5].forEach((n, i) => bell(pitch(n), i * 0.11, 0.6));
-          [0, 2, 3, 5].forEach((n) => bell(pitch(n), 0.5, 1.6));
+        case 'note':
+          reverb(0.2);
+          // Up to two octaves, then down again, so that long sessions stay in a pleasant range.
+          mallet(scaleNote(10 - Math.abs(10 - (place % 20))) / 2, 0, 0.18);
+          break;
+        case 'tick':
+          noise('bandpass', 1800, 0, 0.02, 0.4);
+          break;
+        case 'chord':
+          reverb(0.45);
+          [293.66, ...D_CHORD].forEach((f, i) => mallet(f, i * 0.018, 0.22, 1.4));
           break;
       }
     } catch (e) {

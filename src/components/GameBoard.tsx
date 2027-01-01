@@ -45,7 +45,8 @@ export function GameBoard({ replay, orientation, balance, highlight, arrow, disa
             disabled={disabled || (!live && !playEarlier)}
             onMove={onMove}
           />
-          {live && children}
+          {/* Only made invisible, so that stepping back and forth does not play it again. */}
+          <div style={live ? undefined : { visibility: 'hidden' }}>{children}</div>
         </div>
         <div className="under-board">
           <MaterialRow fen={fen} side={orientation} />

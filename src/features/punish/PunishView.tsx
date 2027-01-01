@@ -1,10 +1,12 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
+import { Chess } from 'chess.js';
 import { formatLine, playMove, type PlayedMove } from '../../chess/position';
-import { Celebration, Heat, LevelBar, SessionReward, describeReward } from '../../components/Celebration';
+import { Hit, Miss, PhraseBar, buzz } from '../../components/Hit';
+import { SessionReplay, SessionStrip } from '../../components/SessionStrip';
 import { GameBoard, MoveList } from '../../components/GameBoard';
 import { MoveInput } from '../../components/MoveInput';
 import { useReplay } from '../../components/replay';
-import { pieceSound, rewardSound } from '../../components/sound';
+import { IMPACT_MS, pieceSound } from '../../components/sound';
 import { useBalance } from '../../components/useBalance';
 import { percent } from '../../components/format';
 import type { Balance } from '../../engine/balance';
@@ -12,7 +14,7 @@ import type { Puzzle } from '../../punish/puzzles';
 import { answerPuzzle, describeGain, describeSolution, hintPuzzle, resultSoFar, showSolution, skipPuzzle, solutionBalances, solutionStart, startPuzzle, whiteMoves, type PuzzleRun } from '../../punish/session';
 import type { Settings } from '../../settings/settings';
 import type { Outcome } from '../../training/exercise';
-import { MILESTONE, heatOf, type Reward, type Score } from '../../training/rewards';
+import { MILESTONE, markOfOutcome } from '../../training/rewards';
 import type { Environment } from '../train/TrainView';
 
 /** A series of puzzles. Kept by the app, so that it survives a look at another tab. */
@@ -29,13 +31,12 @@ export const startPuzzles = (id: string, title: string, puzzles: Puzzle[]): Puzz
 interface Props {
   session: PuzzleSession;
   settings: Settings;
-  score: Score;
   balances: ReadonlyMap<string, Balance>;
   /** How often White makes this mistake in the downloaded games, and whose games they are. */
   shareOf: (p: Puzzle) => { share: number; games: string } | null;
   env: Environment;
   onSession: (session: PuzzleSession | null) => void;
-  onResult: (puzzleId: string, outcome: Outcome) => Reward;
+  onResult: (puzzleId: string, outcome: Outcome) => void;
   /** Starts a game against the computer from the current position. */
   onPlayOn: (line: string[]) => void;
 }
@@ -50,13 +51,17 @@ const comboOf = (results: readonly Outcome[]): number => {
   return answers.length - (answers.findLastIndex((o) => o !== 'unaided') + 1);
 };
 
+/** Square of the last wrong move, while it is the latest thing that happened. */
+const solveSquare = (run: PuzzleRun, fen: string): string | null => (run.phase === 'solve' && run.lastWrong ? (playMove(fen, run.lastWrong)?.to ?? null) : null);
+const whiteKing = (fen: string): string | undefined => new Chess(fen).findPiece({ type: 'k', color: 'w' })[0];
+
 export function PunishView(props: Props) {
   const { session } = props;
   if (session.results.length === session.puzzles.length) return <PunishSummary {...props} />;
   return <Exercise key={session.run.puzzle.id} {...props} />;
 }
 
-function Exercise({ session, settings, score, balances, shareOf, env, onSession, onResult, onPlayOn }: Props) {
+function Exercise({ session, settings, balances, shareOf, env, onSession, onResult, onPlayOn }: Props) {
   const { run, puzzles } = session;
   const { puzzle } = run;
   const [flipped, setFlipped] = useState(false);
@@ -71,18 +76,17 @@ function Exercise({ session, settings, score, balances, shareOf, env, onSession,
   const orientation = flipped ? (settings.orientation === 'black' ? 'white' : 'black') : settings.orientation;
   const last = replay.positions.at(-1)!;
   const shown = done ? [...session.results, run.outcome!] : session.results;
-  const combo = comboOf(shown);
-  const milestone = combo > 0 && combo % MILESTONE === 0;
-  const [reward, setReward] = useState<Reward>();
+  const before = comboOf(session.results);
+  const clean = run.wrong.length === 0 && run.hints === 0;
+  /** A correct move that White still has to answer, or the last one. */
+  const hit = (phase: PuzzleRun['phase'], outcome: Outcome | null): 'step' | 'blow' | null => (outcome === 'unaided' ? 'blow' : phase === 'reply' || outcome === 'hinted' || outcome === 'retried' ? 'step' : null);
+  const shownHit = hit(run.phase, run.outcome);
+  const wrongSquare = solveSquare(run, last.fen);
 
-  /** Returns what the answer has earned, if there is a new result. */
-  const update = (next: PuzzleRun): Reward | undefined => {
-    onSession({ ...session, run: next });
+  const update = (next: PuzzleRun) => {
     const result = resultSoFar(next);
-    if (!result || result === resultSoFar(run)) return undefined;
-    const earned = onResult(puzzle.id, result);
-    setReward(earned);
-    return earned;
+    if (result && result !== resultSoFar(run)) onResult(puzzle.id, result);
+    onSession({ ...session, run: next });
   };
   const play = (move: PlayedMove): boolean => {
     const next = answerPuzzle(run, move.san, settings.retries);
@@ -91,18 +95,17 @@ function Exercise({ session, settings, score, balances, shareOf, env, onSession,
       update(next);
       return false;
     }
-    env.playSound(pieceSound(move.san), settings.sound);
-    const earned = update(next);
-    if (next.outcome === 'unaided') {
-      const [name, step] = rewardSound(earned);
-      env.playSound(name, settings.sound, step);
-    } else if (!next.outcome && run.wrong.length === 0) env.playSound('correct', settings.sound, run.step);
+    update(next);
+    const blow = hit(next.phase, next.outcome) === 'blow';
+    env.playSound(pieceSound(move.san), settings.sound, { at: IMPACT_MS });
+    // The moves before the final blow climb: first, third and fourth note of a phrase.
+    env.playSound(blow ? 'blow' : clean ? 'clean' : 'helped', settings.sound, { at: IMPACT_MS, run: [1, 3, 4][Math.min(run.step, 2)] });
+    if (settings.celebrate) buzz(blow ? 'blow' : clean ? 'clean' : 'helped');
     return true;
   };
   const proceed = () => {
     const results = [...session.results, run.outcome!];
     const next = puzzles[index + 1];
-    if (!next) env.playSound('finish', settings.sound);
     onSession({ ...session, results, run: next ? startPuzzle(next) : run });
   };
 
@@ -135,24 +138,34 @@ function Exercise({ session, settings, score, balances, shareOf, env, onSession,
         onMove={play}
         controls={<><button onClick={() => setFlipped(!flipped)}>Flip board</button><button onClick={() => onSession(null)}>End session</button></>}
       >
-        {settings.celebrate && <Heat run={combo} />}
-        {settings.celebrate && run.outcome === 'unaided' && last.move && <Celebration square={last.move.to} orientation={orientation} reward={reward} />}
+        {settings.celebrate && <PhraseBar before={before} state={run.outcome === 'unaided' ? 'hit' : run.outcome === 'skipped' || clean && !run.outcome ? 'open' : 'broken'} />}
+        {settings.celebrate && wrongSquare && <Miss key={run.wrong.length} square={wrongSquare} orientation={orientation} />}
+        {settings.celebrate && shownHit && last.move && (
+          <Hit
+            key={run.step}
+            move={last.move}
+            orientation={orientation}
+            kind={shownHit === 'blow' ? 'blow' : clean ? 'clean' : 'helped'}
+            phrase={shownHit === 'blow' && (before + 1) % MILESTONE === 0}
+            power={shownHit === 'blow' ? undefined : Math.min(0.9, 0.5 + 0.2 * run.step)}
+            label={shownHit !== 'blow' ? undefined : last.move.san.endsWith('#') ? 'Checkmate' : puzzle.own ? 'Found it' : 'Punished'}
+            source={last.move.san.endsWith('#') ? whiteKing(last.fen) : undefined}
+          />
+        )}
       </GameBoard>
 
       <section className="panel">
         <div>
           <p className="status">
             <span data-testid="progress">{session.title} {index + 1} of {puzzles.length}</span>
-            {settings.celebrate && combo >= 2 && <span className={`combo hot-${heatOf(combo)}${milestone && done ? ' milestone' : ''}`} key={combo} data-testid="combo">{combo} in a row{milestone && done && '!'}</span>}
           </p>
-          <progress value={shown.length} max={puzzles.length} aria-label="Session progress" />
-          {settings.celebrate && <LevelBar total={score.total} gain={done ? reward?.points : 0} />}
+          <progress className={settings.celebrate ? 'visually-hidden' : undefined} value={shown.length} max={puzzles.length} aria-label="Session progress" />
+          {settings.celebrate && <SessionStrip marks={shown.map(markOfOutcome)} total={puzzles.length} />}
         </div>
         <h2 ref={heading} tabIndex={-1}>{done ? 'Result' : phase === 'mistake' ? 'White to move' : puzzle.own ? 'Find a better move' : 'Punish the mistake'}</h2>
         <MoveList replay={replay} />
 
         <div role="status" data-testid="feedback">
-          {done && settings.celebrate && reward && reward.highlights.length > 0 && <p className="visually-hidden">{describeReward(reward)}</p>}
           {done ? <Outcome run={run} /> : (
             <p className={run.lastWrong ? 'note bad' : 'note'}>
               {run.lastWrong ? (
@@ -222,23 +235,30 @@ function Outcome({ run }: { run: PuzzleRun }) {
   );
 }
 
-function PunishSummary({ session, settings, score, env, onSession }: Props) {
+function PunishSummary({ session, settings, env, onSession }: Props) {
   const count = (o: Outcome) => session.results.filter((r) => r === o).length;
   const total = session.results.length - count('skipped');
   const solved = count('unaided');
-  const praise = total > 0 && solved === total ? 'Perfect session!' : total > 0 && solved / total >= 0.8 ? 'Great session!' : 'Session finished';
+  const best = Math.max(0, ...session.results.map((_, i) => comboOf(session.results.slice(0, i + 1))));
   return (
     <main className="page">
-      <h2>{settings.celebrate ? praise : 'Session finished'}</h2>
+      <h2>{settings.celebrate && total > 0 && solved === total ? 'Every mistake punished' : 'Session finished'}</h2>
       <p data-testid="result">{solved} of {total} solved without help.</p>
-      {settings.celebrate && total > 0 && <SessionReward score={score} sessionId={session.id} now={env.now()} party={solved / total >= 0.8} />}
+      {settings.celebrate && total > 0 && (
+        <SessionReplay id={session.id} marks={session.results.map(markOfOutcome)} play={(name, cue) => env.playSound(name, settings.sound, cue)}>
+          <ul className="facts"><li><strong>{best}</strong> in a row</li></ul>
+        </SessionReplay>
+      )}
+      <button className="primary" autoFocus onClick={() => onSession(null)}>Done</button>
+      <details className="wide">
+      <summary>Details</summary>
       <dl className="counts">
         {([['With help', 'hinted'], ['After a wrong move', 'retried'], ['Not solved', 'failed'], ['Skipped', 'skipped']] as const).map(([label, o]) => (
           <div key={o}><dt>{label}</dt><dd>{count(o)}</dd></div>
         ))}
       </dl>
+      </details>
       <p className="hint">Exercises you missed come back in a later session. They do not count for the repertoire statistics.</p>
-      <button className="primary" onClick={() => onSession(null)}>Done</button>
     </main>
   );
 }

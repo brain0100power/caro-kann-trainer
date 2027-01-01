@@ -1,8 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import type { Source } from '../../opponent/statistics';
 import { formatDay, plural } from '../../components/format';
-import { LevelBar } from '../../components/Celebration';
-import { dayStreak, bestCombo, pointsToday, type Score } from '../../training/rewards';
+import { RepertoireMap } from '../../components/RepertoireMap';
+import { daysTrained } from '../../training/rewards';
 import { dueOverview, openMistakes, planSession, type MistakeFilter, type PlanInput, type SessionRequest } from '../../learning/plan';
 import { seeded } from '../../training/random';
 import type { VariationId } from '../../repertoire/types';
@@ -13,7 +13,7 @@ const FILTERS: readonly (readonly [MistakeFilter, string])[] = [
   ['all', 'All open'],
 ];
 
-export function StartScreen({ input, seed, source, onStart, score, puzzleAttempts, children }: { score: Score; children?: ReactNode; puzzleAttempts: readonly { at: number }[]; input: PlanInput; seed: number; source: Source | null; onStart: (request: SessionRequest) => void }) {
+export function StartScreen({ input, seed, source, onStart, puzzleAttempts, children }: { children?: ReactNode; puzzleAttempts: readonly { at: number }[]; input: PlanInput; seed: number; source: Source | null; onStart: (request: SessionRequest) => void }) {
   const { graph, memories, settings } = input;
   // The session starts with the same seed, so this is exactly what will be played.
   const plan = (request: SessionRequest) => planSession(input, request, seeded(seed));
@@ -32,9 +32,7 @@ export function StartScreen({ input, seed, source, onStart, score, puzzleAttempt
   // A chosen list that has become empty gives way to one with positions.
   const filter = chosen && counts.get(chosen)! > 0 ? chosen : counts.get('recurring')! > 0 ? 'recurring' : 'all';
   const confirming = openMistakes(input, 'all', true).length - counts.get('all')!;
-  const days = dayStreak([...input.attempts, ...puzzleAttempts], input.now);
-  const best = bestCombo(input.attempts);
-  const today = pointsToday(score, input.now).points;
+  const days = daysTrained([...input.attempts, ...puzzleAttempts]);
   const [variation, setVariation] = useState<VariationId | 'all'>('all');
   const [opening, setOpening] = useState<VariationId | 'all'>('all');
   const drill = plan({ mode: 'drill', variation });
@@ -44,14 +42,6 @@ export function StartScreen({ input, seed, source, onStart, score, puzzleAttempt
     <main className="page">
       <h2>Train</h2>
       <p>You get a position from the repertoire and play Black's move from memory.</p>
-      {settings.celebrate && days > 0 && (
-        <ul className="rewards" data-testid="streaks">
-          <li><strong>{days}</strong> {days === 1 ? 'training day' : 'training days in a row'}</li>
-          <li><strong>{best}</strong> best run of correct moves</li>
-          <li><strong>{today}</strong> {today === 1 ? 'point' : 'points'} today</li>
-        </ul>
-      )}
-      {settings.celebrate && score.total > 0 && <LevelBar total={score.total} />}
 
       <section className="card" aria-labelledby="daily-title">
         <h3 id="daily-title">Daily training</h3>
@@ -69,6 +59,8 @@ export function StartScreen({ input, seed, source, onStart, score, puzzleAttempt
           </p>
         )}
       </section>
+
+      {settings.celebrate && <RepertoireMap graph={graph} memories={memories} />}
 
       <section className="card" aria-labelledby="simulation-title">
         <h3 id="simulation-title">Simulation</h3>
@@ -128,7 +120,7 @@ export function StartScreen({ input, seed, source, onStart, score, puzzleAttempt
         <button disabled={drill.items.length === 0} onClick={() => onStart({ mode: 'drill', variation })}>Start drill</button>
       </section>
 
-      <p className="hint" data-testid="practised">{practised === 0 ? 'You have not practised any positions yet.' : `Practised so far: ${practised} of ${graph.decisionsById.size} positions.`}</p>
+      <p className="hint" data-testid="practised">{practised === 0 ? 'You have not practised any positions yet.' : `Practised so far: ${practised} of ${graph.decisionsById.size} positions.`}{days > 0 && <span data-testid="days"> {plural(days, 'day')} trained.</span>}</p>
     </main>
   );
 }

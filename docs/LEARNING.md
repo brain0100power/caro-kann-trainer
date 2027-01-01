@@ -104,7 +104,7 @@ White leaves the repertoire with a mistake and Black has to find the way to prof
 - **Real mistakes first:** where at least 100 downloaded games reached the position, mistakes that players really make are preferred.
 - Up to a third of a session repeats exercises that were missed. Solved ones rest for 45 days.
 - A wrong move or a hint is recorded at once. A correct answer on a day on which help or the solution was seen does not count as solved.
-- Results are stored separately and never count for the repertoire. Punish days do count for training days in a row.
+- Results are stored separately and never count for the repertoire. Days with Punish do count as training days.
 
 ## Middlegame
 
@@ -121,22 +121,23 @@ White's best reply is shown from a loss of 0.6 pawns, unless the line would give
 
 ## Rewards
 
-Sounds, runs of correct moves and training days in a row reward unaided first looks and regular training only (days with Punish included). They never influence scheduling. A run ends with any miss or hint; skips and repeats do not count.
+Designed by the reward-expert agent. Picture and sound follow what an answer proves about the memory (`src/training/rewards.ts`). Grades are replayed from the stored results and never stored themselves. They never influence scheduling.
 
-Points are counted from all stored results (`src/training/rewards.ts`) and never stored, so earlier training counts too.
+| Grade | Rule (first match) | On the board |
+|---|---|---|
+| helped | with a hint or after a wrong move | grey mark, soft tone |
+| echo | unaided, but seen earlier today | short flash, quiet note |
+| mastered | recall on two days and stability of 21 days just reached | gold, chord, "Mastered" |
+| fixed | first unaided answer after a mistake | gold, chord, "Fixed" |
+| hard | trouble before, 14 days or more since the last look, or estimated recall below 85% | violet double wave, two notes, and the reason as text |
+| clean | any other unaided answer | green wave, one note |
 
-| Answer | Points |
-|---|---|
-| Unaided, first look of the day | 10, plus 1 per move already in the run (at most 10) |
-| Punish, solved unaided | 15, plus the run |
-| Mistake fixed / position mastered | 10 / 25 extra |
-| With help or after a wrong move; right again on the same day | 3 |
-| Shown answer or skip | 0 |
-
-- About one in ten full answers is lucky and counts three times. The random id of the result decides it.
-- Answering the same position again on the same day earns little, so points follow useful training.
-- Level n begins at 50 × n × (n - 1) points. Ranks: Pawn, Knight (level 5), Bishop (10), Rook (15), Queen (20), King (30). They say nothing about playing strength.
-- Special moments: new level, mastered, mistake fixed, new record run (from 5), every fifth move of a run, lucky answer.
+- **Impact:** the piece lands 90 ms after the move. Sound and picture start then, together.
+- **Run:** each correct move in a row is the next of five notes and fills one of five segments above the board. The fifth completes the phrase with a chord. Later rounds sound higher and fuller, not louder. Any miss or hint ends a run; skips and repeats do not count.
+- **Punish:** correct moves build up to a final blow. It always wins over other effects.
+- **Session:** the strip shows one segment per exercise by grade, and plays back as a melody at the end.
+- **Repertoire map:** one tile per position: not seen, seen, holding (recalled on two days, stability of 7 days), mastered. Tiles never fade for days off; only a new mistake lowers them.
+- No points, levels, lucky bonuses or day streaks: they said nothing about the opening.
 
 ## Metrics
 
