@@ -97,7 +97,7 @@ function Exercise({ session, settings, balances, shareOf, env, onSession, onResu
     }
     update(next);
     const blow = hit(next.phase, next.outcome) === 'blow';
-    env.playSound(pieceSound(move.san), settings.sound, { at: IMPACT_MS });
+    env.playSound(pieceSound(next.line.at(-1)!), settings.sound, { at: IMPACT_MS });
     // The moves before the final blow climb: first, third and fourth note of a phrase.
     env.playSound(blow ? 'blow' : clean ? 'clean' : 'helped', settings.sound, { at: IMPACT_MS, run: [1, 3, 4][Math.min(run.step, 2)] });
     if (settings.celebrate) buzz(blow ? 'blow' : clean ? 'clean' : 'helped');
@@ -173,7 +173,7 @@ function Exercise({ session, settings, balances, shareOf, env, onSession, onResu
               ) : phase === 'mistake' ? (
                 'Look at the position. White is about to move.'
               ) : run.step > 0 || phase === 'reply' ? (
-                <><strong>Right!</strong> {phase === 'reply' ? 'White answers.' : `White played ${puzzle.steps[run.step - 1]!.reply}. How do you go on?`}</>
+                <><strong>Right!</strong> {run.alternative && `${run.alternative} is good too. This line goes on with ${puzzle.steps[phase === 'reply' ? run.step : run.step - 1]!.accept[0]}. `}{phase === 'reply' ? 'White answers.' : `White played ${puzzle.steps[run.step - 1]!.reply}. How do you go on?`}</>
               ) : puzzle.own ? (
                 <>From your game against {puzzle.own.opponent}. You played <strong>{puzzle.own.played}</strong> here. What is better?</>
               ) : (
@@ -200,7 +200,7 @@ function Exercise({ session, settings, balances, shareOf, env, onSession, onResu
           <>
             {run.hints > 0 && (
               <ul className="hints" aria-label="Hints" aria-live="polite">
-                <li>{puzzle.own && puzzle.gain !== 'mate' ? `Your move cost about ${(puzzle.cost / 100).toFixed(1)} pawns.` : puzzle.gain === 'position' ? 'Look for a strong move, not for material.' : `The right line ${describeGain(puzzle)}.`}</li>
+                <li>{puzzle.own && puzzle.gain !== 'mate' ? `Your move cost about ${(puzzle.cost / 100).toFixed(1)} pawns.` : `The right line ${describeGain(puzzle)}.`}</li>
                 {run.hints >= 2 && <li>Move a {PIECES[step.accept[0]![0]!] ?? 'pawn'}.</li>}
                 {run.hints >= 3 && target && <li>It stands on {target.from}.</li>}
               </ul>
@@ -229,7 +229,7 @@ function Outcome({ run }: { run: PuzzleRun }) {
   return (
     <p className={run.outcome === 'unaided' ? 'note good' : 'note'}>
       <strong>{run.outcome === 'unaided' && run.puzzle.own ? 'Exactly right.' : text}</strong>
-      {run.alternative && ` ${run.alternative} works as well as the main solution.`}
+      {run.alternative && (run.line.at(-1) === run.alternative ? ` ${run.alternative} works as well as the main solution.` : ` ${run.alternative} is good too. The main line ends with ${run.line.at(-1)}.`)}
       {run.outcome === 'failed' && run.lastWrong && ` ${run.lastWrong} was not the best move.`}
     </p>
   );

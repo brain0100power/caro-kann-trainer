@@ -32,7 +32,7 @@ export interface PuzzleRun {
   wrong: string[];
   /** Last wrong move, for feedback. */
   lastWrong: string | null;
-  /** A good move that leaves the main line and ends the puzzle. */
+  /** The last move, if it was good but not the one that the line goes on with. */
   alternative: string | null;
   outcome: Outcome | null;
 }
@@ -77,8 +77,11 @@ export function answerPuzzle(run: PuzzleRun, san: string, retries: Retries): Puz
     const allowed = retries === 'none' ? 0 : retries === 'once' ? 1 : Infinity;
     return { ...(wrong.length > allowed ? fail(run, 'failed') : run), wrong, lastWrong: san };
   }
-  const next = { ...run, lastWrong: null, line: [...run.line, san], alternative: index === 0 ? null : san };
-  if (index === 0 && step.reply) return { ...next, phase: 'reply' };
+  // The line goes on with the main move, so that its goal is always reached. An
+  // exercise from an own game has no such line, and checkmate needs none.
+  const own = index <= 0 || run.puzzle.own !== undefined || san.endsWith('#');
+  const next = { ...run, lastWrong: null, line: [...run.line, own ? san : step.accept[0]!], alternative: index === 0 ? null : san };
+  if (step.reply && !san.endsWith('#')) return { ...next, phase: 'reply' };
   return { ...next, phase: 'done', outcome: run.wrong.length > 0 ? 'retried' : run.hints > 0 ? 'hinted' : 'unaided' };
 }
 

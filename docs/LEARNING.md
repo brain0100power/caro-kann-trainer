@@ -98,8 +98,11 @@ Imported games are compared with the repertoire position by position, so move or
 
 ## Punish
 
-White leaves the repertoire with a mistake and Black has to find the way to profit. The exercises are generated: Stockfish rates all white moves in repertoire positions and in positions one move outside, and keeps mistakes that a person could make. A solution must give Black at least one pawn of advantage, or 1.5 without winning material, and have at most two good moves. A second, deeper search has to confirm it.
+White leaves the repertoire with a mistake and Black has to find the way to profit. The exercises are generated: Stockfish rates all white moves in repertoire positions and in positions one move outside, and keeps mistakes that a person could make. A solution must give Black at least one pawn of advantage, or 1.5 without winning material, and start with at most two good moves. A second, deeper search has to confirm it.
 
+- **The goal is played out:** an exercise goes on until checkmate, or until the material is off the board and White cannot win it back. If White can reasonably take back, the line shows that too. Exercises in which nothing is won within six moves, or in which several moves ask for nothing in particular, are left out. An exercise ends with the move that wins something.
+- **Claims match the board:** hint and solution name only what is taken from the position before the mistake on, as anyone can count. Every exercise is tested for this.
+- A later move may have several good answers. If the user chooses another one than the main line, it counts as right and the line goes on with the main move. Exercises from own games still ask for a single move.
 - **Level:** exercises are drawn around the typical rating of the opponents chosen in the settings. The estimated rating depends on the kind of move, the length of the line and how long the engine needs to settle on it. It is a rule of thumb, not a measurement.
 - **Real mistakes first:** where at least 100 downloaded games reached the position, mistakes that players really make are preferred.
 - Up to a third of a session repeats exercises that were missed. Solved ones rest for 45 days.

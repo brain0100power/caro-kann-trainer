@@ -1,7 +1,8 @@
 /**
  * Creates the exercises of the Punish mode: from positions of the repertoire,
  * and positions one move outside of it, White makes a mistake that a person
- * could make. Stockfish finds the mistakes and the way to punish them. Writes
+ * could make. Stockfish finds the mistakes and the way to punish them, and plays
+ * every solution on until its goal is on the board. Writes
  * src/punish/puzzles.json. A full run takes about an hour.
  *
  * Results per position are kept in node_modules/.cache, so an interrupted or
@@ -10,8 +11,8 @@
  * Usage: npm run generate:punish [-- number of positions, for a trial]
  */
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { playMove, positionKey } from '../src/chess/position';
-import { settle, buildSolution, MIN_ADVANTAGE, type Search } from '../src/punish/build';
+import { playMove, positionKey, replayLine } from '../src/chess/position';
+import { settle, buildSolution, playOut, MIN_ADVANTAGE, type Search, type Solution } from '../src/punish/build';
 import { pack, type Puzzle } from '../src/punish/puzzles';
 import { estimateRating, naturalness } from '../src/punish/rating';
 import { buildGraph } from '../src/repertoire/graph';
@@ -28,6 +29,8 @@ const MIN_POSITIONAL = 150;
 const PER_POSITION = 5;
 /** Raise this when the rules below change, so that old results are not reused. */
 const RULES = 2;
+/** The same for the rules in playOut. */
+const LINE_RULES = 5;
 /** Every solution is confirmed by a separate, deeper search for the single best move. */
 const CHECK_NODES = 700_000;
 
@@ -125,27 +128,48 @@ let rejected = 0;
 const started = Date.now();
 async function run(list: Source[]): Promise<Source[]> {
   const unique = [...new Map(list.map((s) => [positionKey(s.fen), s])).values()].filter((s) => !all.has(positionKey(s.fen)));
-  await withEngines(unique, PARENT_NODES, async (engine, source) => {
-    const key = positionKey(source.fen);
-    let result = cache.get(key);
-    if (!result) {
-      result = await examine(engine, source);
-      appendFileSync(cacheFile, `${JSON.stringify(result)}\n`);
-      if (++searched % 20 === 0) console.log(`${searched} of up to ${unique.length} positions searched, ${Math.round((Date.now() - started) / 1000)} s`);
-    }
-    all.set(key, result);
+  for (const s of unique) {
+    const known = cache.get(positionKey(s.fen));
+    if (known) all.set(known.key, known);
+  }
+  const open = unique.filter((s) => !cache.has(positionKey(s.fen)));
+  await withEngines(open, PARENT_NODES, async (engine, source) => {
+    const result = await examine(engine, source);
+    appendFileSync(cacheFile, `${JSON.stringify(result)}\n`);
+    if (++searched % 20 === 0) console.log(`${searched} of ${open.length} positions searched, ${Math.round((Date.now() - started) / 1000)} s`);
+    all.set(result.key, result);
   });
   return unique.flatMap((s) => all.get(positionKey(s.fen))!.next);
 }
 await run(await run(sources.slice(0, limit)));
 
 const seen = new Set<string>();
-const puzzles = [...all.values()].flatMap((r) => r.puzzles).filter((p) => {
+const candidates = [...all.values()].flatMap((r) => r.puzzles).filter((p) => {
   // Different move orders can lead to the same position.
   const fen = [...p.line, p.mistake].reduce((f, san) => playMove(f, san)!.fen, 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1');
   const key = positionKey(fen);
   return !seen.has(key) && seen.add(key) && !graph.nodes.has(key) && isWorthwhile(p);
 }).sort((a, b) => (a.line.join(' ') + a.mistake < b.line.join(' ') + b.mistake ? -1 : 1));
+/** Lines that are played out until the goal is on the board. */
+const linesFile = new URL(`lines-${RULES}-${LINE_RULES}.jsonl`, cacheDir);
+const lines = new Map<string, Solution | null>(
+  existsSync(linesFile) ? readFileSync(linesFile, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l) as [string, Solution | null]) : [],
+);
+const idOf = (p: Puzzle): string => [...p.line, p.mistake].join(' ');
+let played = 0;
+await withEngines(candidates.filter((p) => !lines.has(idOf(p))), SOLUTION_NODES, async (engine, p) => {
+  const before = replayLine(p.line).at(-1)!.fen;
+  const fair = settle(before, (await rate(engine, before))[0]!.pv);
+  const line = await playOut((f, o) => engine.full(f, { nodes: SOLUTION_NODES, ...o }), before, fair, playMove(before, p.mistake)!.fen, { ...p, foundAt: 0 });
+  lines.set(idOf(p), line);
+  appendFileSync(linesFile, `${JSON.stringify([idOf(p), line])}\n`);
+  if (++played % 100 === 0) console.log(`${played} lines played out, ${Math.round((Date.now() - started) / 1000)} s`);
+});
+const puzzles = candidates.flatMap((p) => {
+  const line = lines.get(idOf(p));
+  return line ? [{ ...p, steps: line.steps, gain: line.gain }] : [];
+});
+console.log(`${candidates.length - puzzles.length} exercises left out, because their goal does not show on the board in time.`);
 writeFileSync(
   new URL('../src/punish/puzzles.json', import.meta.url),
   `{\n "engine": ${JSON.stringify(ENGINE_NAME)},\n "nodes": ${SOLUTION_NODES},\n "repertoire": ${JSON.stringify(graph.version)},\n "puzzles": [\n${puzzles.map((p) => `  ${JSON.stringify(pack(p))}`).join(',\n')}\n ]\n}\n`,

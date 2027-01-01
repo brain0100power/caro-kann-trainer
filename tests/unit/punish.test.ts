@@ -2,7 +2,7 @@ import { Chess } from 'chess.js';
 import { describe, expect, it } from 'vitest';
 import { START_FEN, playMove, replayLine } from '../../src/chess/position';
 import type { Score, SearchResult } from '../../src/engine/uci';
-import { MIN_ADVANTAGE, buildSolution, materialGain, settle, settledAt, type Search } from '../../src/punish/build';
+import { MIN_ADVANTAGE, buildSolution, finishLine, materialGain, playOut, settle, settledAt, type Search } from '../../src/punish/build';
 import { pack, unpack, type PackedPuzzle, type Puzzle } from '../../src/punish/puzzles';
 import data from '../../src/punish/puzzles.json';
 import { estimateRating, naturalness } from '../../src/punish/rating';
@@ -55,6 +55,18 @@ describe('generated exercises', () => {
     }
   });
 
+  it('win on the board what they claim, and end with the move that wins it', () => {
+    for (const p of puzzles.filter((q) => q.gain !== 'mate')) {
+      const before = replayLine(p.line).at(-1)!.fen;
+      const end = replayLine([...p.line, p.mistake, ...solutionMoves(p)]).at(-1)!;
+      expect(end.move!.san, p.id).toMatch(/[x=]/);
+      // White may take something back right after the last move.
+      const after = [end.fen, ...new Chess(end.fen).moves({ verbose: true }).filter((m) => m.captured).map((m) => m.after)];
+      const seen = after.map((fen) => materialGain(before, fen)).filter((g) => g.value >= 1).map(({ won, lost }) => ({ won, lost }));
+      expect(seen, p.id).toContainEqual(p.gain);
+    }
+  }, 30_000);
+
   it('start from the repertoire and leave it with a real mistake', () => {
     const keyOf = sourceKeys();
     for (const p of puzzles) {
@@ -84,8 +96,23 @@ describe('solving', () => {
 
   it('accepts a second good move and any checkmate', () => {
     const second = whiteMoves(answerPuzzle(solving, 'Nxe4', 'once'));
-    expect(answerPuzzle(second, 'g6', 'none')).toMatchObject({ outcome: 'unaided', alternative: 'g6' });
+    const run = answerPuzzle(second, 'g6', 'none');
+    expect(run).toMatchObject({ outcome: 'unaided', alternative: 'g6' });
+    expect(run.line.at(-1)).toBe('Qxd4');
     expect(answerPuzzle(solving, 'Qd1#', 'none')).toMatchObject({ outcome: 'unaided' });
+  });
+
+  it('goes on with the main line after another good move, so that the goal is reached', () => {
+    const open = whiteMoves(startPuzzle({ ...puzzle, steps: [{ accept: ['Nxe4', 'Qxd4'], reply: 'Bxe4' }, { accept: ['Qxd4'] }] }));
+    const run = answerPuzzle(open, 'Qxd4', 'none');
+    expect(run).toMatchObject({ phase: 'reply', outcome: null, alternative: 'Qxd4' });
+    expect(run.line.at(-1)).toBe('Nxe4');
+    expect(answerPuzzle(whiteMoves(run), 'Qxd4', 'none')).toMatchObject({ phase: 'done', outcome: 'unaided', alternative: null });
+  });
+
+  it('keeps the move that was played in an exercise from an own game', () => {
+    const own = { ...puzzle, steps: [{ accept: ['Nxe4', 'Qxd4'] }], own: { gameId: 'g', played: 'e6', opponent: 'x', url: null } };
+    expect(answerPuzzle(whiteMoves(startPuzzle(own)), 'Qxd4', 'none').line.at(-1)).toBe('Qxd4');
   });
 
   it('never counts help or a second try as unaided', () => {
@@ -218,7 +245,9 @@ describe('building a solution', () => {
     }
     return { cp, depth: 12, pv };
   };
-  const searchWith = (answers: Record<string, (fen: string) => Score[]>): Search => async (fen) => {
+  /** `takeBack`: score of any single white move that is asked about, where 0 is the best one. */
+  const searchWith = (answers: Record<string, (fen: string) => Score[]>, takeBack = -300): Search => async (fen, { only }) => {
+    if (only) return { scores: [{ cp: takeBack, depth: 12, pv: [only] }], move: only, history: new Map() };
     const scores = answers[Object.keys(answers).find((line) => fenAfter(line) === fen)!]!(fen);
     return { scores, move: scores[0]!.pv[0]!, history: new Map([[1, new Map(scores.map((s) => [s.pv[0]!, s.cp!]))]]) } satisfies SearchResult;
   };
@@ -234,6 +263,66 @@ describe('building a solution', () => {
     });
     expect(await buildSolution(search, fair, fenAfter(start))).toEqual({
       steps: [{ accept: ['Nxe4'], reply: 'Bxe4' }, { accept: ['Qxd4'] }], gain: { won: 'p', lost: '' }, advantage: 110, foundAt: 1,
+    });
+  });
+
+  describe('played out', () => {
+    // 7.Nc5 offers a pawn: 7...Nxc5 8.dxc5 Bxc5.
+    const line = 'e4 c6 d4 d5 Nc3 dxe4 Nxe4 Bf5 Qf3 e6 c3 Nd7 Nc5';
+    const equal = fenAfter(line.slice(0, -4));
+    const found = { steps: [{ accept: ['Nxc5'] }], gain: { won: 'p', lost: '' }, advantage: 250, foundAt: 1 };
+    const rest = {
+      [`${line} Nxc5 dxc5`]: (f: string) => [score(f, 'Nf6', 260, 'Be3'), score(f, 'Bxc5', 250, 'Ne2'), score(f, 'a6', 10)],
+      [`${line} Nxc5 dxc5 Bxc5`]: (f: string) => [score(f, 'Ne2', 0, 'Nf6')],
+    };
+    const whole = { steps: [{ accept: ['Nxc5'], reply: 'dxc5' }, { accept: ['Bxc5', 'Nf6'] }], gain: { won: 'p', lost: '' } };
+
+    it('goes on past a capture that White answers, until the pawn is off the board', async () => {
+      const search = searchWith({ ...rest, [`${line} Nxc5`]: (f) => [score(f, 'dxc5', 0, 'Bxc5', 'Ne2')] });
+      expect(await playOut(search, equal, equal, fenAfter(line), found)).toMatchObject(whole);
+    });
+
+    it('shows what happens if White takes back, unless that is a mistake of its own', async () => {
+      const other = { ...rest, [`${line} Nxc5`]: (f: string) => [score(f, 'Ne2', 0, 'Nd7')] };
+      expect(await playOut(searchWith(other, -50), equal, equal, fenAfter(line), found)).toMatchObject(whole);
+      expect(await playOut(searchWith(other, -300), equal, equal, fenAfter(line), found)).toMatchObject({ steps: [{ accept: ['Nxc5'] }], gain: { won: 'n', lost: '' } });
+    });
+
+    it('goes on while White wins back a part of it and there is more to find', async () => {
+      const search = searchWith({ ...rest, [`${line} Nxc5`]: (f) => [score(f, 'Ne2', 0, 'a6', 'dxc5')] });
+      const two = { ...found, steps: [{ accept: ['Nxc5'], reply: 'dxc5' }, { accept: ['Bxc5'] }] };
+      expect(await playOut(search, equal, equal, fenAfter(line), { ...two, gain: { won: 'p', lost: '' } })).toMatchObject({ steps: two.steps });
+    });
+
+    it('does not stop when White wins the piece back two moves later', async () => {
+      const fork = 'e4 c6 c4 d5 exd5 cxd5 cxd5 Nf6 Nc3 Nxd5 Bc4 Nb6 d4';
+      const before = fenAfter(fork.slice(0, -3));
+      const search = searchWith({
+        [`${fork} Nxc4`]: (f) => [score(f, 'Qa4+', 0, 'Nc6', 'Qxc4', 'Qxd4')],
+        [`${fork} Nxc4 Qa4+`]: (f) => [score(f, 'Nc6', 200, 'Qxc4', 'Qxd4'), score(f, 'b5', 0)],
+        [`${fork} Nxc4 Qa4+ Nc6`]: (f) => [score(f, 'Qxc4', 0, 'Qxd4', 'Qe2')],
+        [`${fork} Nxc4 Qa4+ Nc6 Qxc4`]: (f) => [score(f, 'Qxd4', 200, 'Qe2'), score(f, 'e6', 0)],
+        [`${fork} Nxc4 Qa4+ Nc6 Qxc4 Qxd4`]: (f) => [score(f, 'Qe2', 0, 'e6')],
+      });
+      const result = await playOut(search, before, before, fenAfter(fork), { ...found, steps: [{ accept: ['Nxc4'] }], advantage: 200 });
+      expect(result!.steps.map((s) => s.accept[0])).toEqual(['Nxc4', 'Nc6', 'Qxd4']);
+      expect(result!.gain).toEqual({ won: 'p', lost: '' });
+    });
+
+    it('ends with the capture and only claims what is taken on the board', () => {
+      const moves = 'e4 c6 d4 d5 Nf3 dxe4 Ng5 Bf5 g4 Bg6';
+      const line = [{ accept: ['Qxd4'], reply: 'c3' }, { accept: ['Qd5'], reply: 'Qb3' }, { accept: ['Nd7'] }];
+      // Black has also won the pawn on e4, but before the exercise.
+      expect(finishLine(fenAfter(moves), fenAfter(`${moves} Nd2`), line)).toEqual({ steps: [{ accept: ['Qxd4'] }], gain: { won: 'p', lost: '' } });
+      expect(finishLine(fenAfter(moves), fenAfter(`${moves} Nd2`), [{ accept: ['Nf6'] }])).toBeNull();
+    });
+
+    it('gives up when nothing is won', async () => {
+      const search = searchWith({
+        [`${line} g6`]: (f) => [score(f, 'Ne2', 0, 'Bg7')],
+        [`${line} g6 Ne2`]: (f) => [score(f, 'Bg7', 10)],
+      });
+      expect(await playOut(search, equal, equal, fenAfter(line), { ...found, steps: [{ accept: ['g6'] }], gain: 'position' })).toBeNull();
     });
   });
 

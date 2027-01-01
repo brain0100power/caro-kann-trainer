@@ -43,6 +43,7 @@ TypeScript stays on 6.0.x until typescript-eslint supports 7.
 - Never invent statistics, evaluations or sources.
 - Notes in `outside` and `mistakes` appear before a retry, so they must not name an accepted move.
 - Sounds and rewards never influence scheduling or statistics. Grades of answers are derived from results and never stored. Rules in `docs/LEARNING.md`.
+- A Punish exercise ends with the move that wins something, and claims only what is taken on the board.
 - Results of Punish and of own-game exercises are stored apart and never influence scheduling or repertoire statistics.
 - Attempts are append-only. Repeats and skips never count in statistics.
 - Database changes get a new version block in `src/storage/store.ts`; never edit a released one.

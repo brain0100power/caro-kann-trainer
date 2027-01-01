@@ -39,6 +39,7 @@ export class Engine {
 
 /** Handles all items with several engines, leaving half of the processor free. */
 export async function withEngines<T>(items: readonly T[], nodes: number, work: (engine: Engine, item: T) => Promise<void>): Promise<void> {
+  if (items.length === 0) return;
   const queue = [...items];
   const workers = Math.max(1, Math.min(7, Math.floor(availableParallelism() / 2), queue.length));
   await Promise.all(
